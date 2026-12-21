@@ -1313,94 +1313,43 @@ function AdminHero() {
           =================================================== */}
 
       <header className="admin-hero-header">
-        <div
-          className="admin-hero-header-content"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "18px",
-          }}
-        >
-          {/* =================================================
-              BACK TO DASHBOARD BUTTON
-              ================================================= */}
+        <div className="admin-hero-header-content">
+          <div className="admin-hero-header-left">
+            {/* BACK TO DASHBOARD */}
+            <button
+              type="button"
+              className="admin-hero-back-button"
+              onClick={() =>
+                navigate(
+                  "/admin/dashboard"
+                )
+              }
+              aria-label="Back to dashboard"
+              title="Back to dashboard"
+            >
+              <ArrowLeft
+                size={20}
+                strokeWidth={1.9}
+              />
+            </button>
 
-          <button
-            type="button"
-            onClick={() =>
-              navigate(
-                "/admin/dashboard"
-              )
-            }
-            aria-label="Back to dashboard"
-            title="Back to dashboard"
-            style={{
-              flex: "0 0 auto",
-              width: "54px",
-              height: "54px",
-              minWidth: "54px",
-              border: "1px solid rgba(89, 64, 48, 0.12)",
-              borderRadius: "14px",
-              background:
-                "rgba(255, 255, 255, 0.82)",
-              color: "#2d211b",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-              boxShadow:
-                "0 8px 24px rgba(63, 38, 24, 0.06)",
-              transition:
-                "transform 180ms ease, box-shadow 180ms ease, background 180ms ease",
-            }}
-            onMouseEnter={(
-              event
-            ) => {
-              event.currentTarget.style.transform =
-                "translateY(-1px)";
-              event.currentTarget.style.boxShadow =
-                "0 12px 28px rgba(63, 38, 24, 0.10)";
-              event.currentTarget.style.background =
-                "#ffffff";
-            }}
-            onMouseLeave={(
-              event
-            ) => {
-              event.currentTarget.style.transform =
-                "translateY(0)";
-              event.currentTarget.style.boxShadow =
-                "0 8px 24px rgba(63, 38, 24, 0.06)";
-              event.currentTarget.style.background =
-                "rgba(255, 255, 255, 0.82)";
-            }}
-          >
-            <ArrowLeft
-              size={22}
-              strokeWidth={1.9}
-            />
-          </button>
-
-          <div
-            style={{
-              flex: "1 1 auto",
-              minWidth: 0,
-            }}
-          >
-            <div className="admin-hero-eyebrow">
-              <span>✨</span>
-              Homepage CMS
+            <div className="admin-hero-header-icon" aria-hidden="true">
+              ✨
             </div>
 
-            <h1>
-              Hero Section
-            </h1>
+            <div className="admin-hero-header-copy">
+              <span className="admin-hero-eyebrow">
+                Homepage CMS
+              </span>
 
-            <p>
-              Manage the first
-              impression visitors see
-              when they open your
-              portfolio.
-            </p>
+              <h1>
+                Hero Section
+              </h1>
+
+              <p>
+                Manage the first impression visitors see when they open your portfolio.
+              </p>
+            </div>
           </div>
 
           <div className="admin-hero-header-status">
