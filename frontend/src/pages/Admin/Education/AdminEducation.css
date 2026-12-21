@@ -76,25 +76,25 @@ body {
   max-width: 100%;
 }
 
-body {
+body:has(input[placeholder*="Search education"]) {
   margin: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
-button,
-input,
-select,
-textarea {
+body:has(input[placeholder*="Search education"]) button,
+body:has(input[placeholder*="Search education"]) input,
+body:has(input[placeholder*="Search education"]) select,
+body:has(input[placeholder*="Search education"]) textarea {
   font: inherit;
 }
 
-button {
+body:has(input[placeholder*="Search education"]) button {
   -webkit-tap-highlight-color: transparent;
 }
 
-input,
-select,
-textarea {
+body:has(input[placeholder*="Search education"]) input,
+body:has(input[placeholder*="Search education"]) select,
+body:has(input[placeholder*="Search education"]) textarea {
   max-width: 100%;
 }
 
@@ -1041,7 +1041,7 @@ body:has(input[placeholder*="Search education"])
 
 /*
 |--------------------------------------------------------------------------
-| ACCESSIBILITY
+|ACCESSIBILITY
 |--------------------------------------------------------------------------
 */
 
@@ -1053,3 +1053,161 @@ body:has(input[placeholder*="Search education"])
     scroll-behavior: auto !important;
   }
 }
+
+/*
+|--------------------------------------------------------------------------
+| RESPONSIVE LAYOUT SAFETY — EDUCATION ONLY
+|--------------------------------------------------------------------------
+| The JSX uses auto-fit grids and wrapping flex rows. These overrides
+| protect their children, cards, forms and dialogs on narrow screens.
+|--------------------------------------------------------------------------
+*/
+
+body:has(input[placeholder*="Search education"]) {
+  min-width: 0;
+}
+
+body:has(input[placeholder*="Search education"]) *,
+body:has(input[placeholder*="Search education"]) *::before,
+body:has(input[placeholder*="Search education"]) *::after {
+  min-width: 0;
+}
+
+body:has(input[placeholder*="Search education"]) img,
+body:has(input[placeholder*="Search education"]) video,
+body:has(input[placeholder*="Search education"]) iframe {
+  max-width: 100%;
+}
+
+body:has(input[placeholder*="Search education"]) input,
+body:has(input[placeholder*="Search education"]) select,
+body:has(input[placeholder*="Search education"]) textarea {
+  min-width: 0;
+}
+
+body:has(input[placeholder*="Search education"]) textarea {
+  overflow-wrap: anywhere;
+}
+
+body:has(input[placeholder*="Search education"]) button {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+body:has(input[placeholder*="Search education"]) [style*="grid-template-columns"] > *,
+body:has(input[placeholder*="Search education"]) [style*="gridTemplateColumns"] > * {
+  min-width: 0;
+}
+
+body:has(input[placeholder*="Search education"]) [style*="display: flex"],
+body:has(input[placeholder*="Search education"]) [style*="display:flex"] {
+  max-width: 100%;
+}
+
+body:has(input[placeholder*="Search education"]) [style*="overflow: hidden"] {
+  overflow-wrap: anywhere;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  body:has(input[placeholder*="Search education"])
+    div[style*="min-height: 100vh"] {
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+  }
+
+  body:has(input[placeholder*="Search education"])
+    div[style*="width: min(920px, 100%)"] {
+    width: min(920px, calc(100vw - 32px)) !important;
+  }
+
+  body:has(input[placeholder*="Search education"])
+    div[style*="max-height: 92vh"] {
+    max-height: 90vh !important;
+  }
+}
+
+/* Mobile */
+@media (max-width: 768px) {
+  body:has(input[placeholder*="Search education"])
+    div[style*="min-height: 100vh"] {
+    padding-top: 20px !important;
+    padding-bottom: 24px !important;
+  }
+
+  body:has(input[placeholder*="Search education"])
+    div[style*="width: min(920px, 100%)"] {
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: 88vh !important;
+    border-radius: 16px !important;
+  }
+
+  body:has(input[placeholder*="Search education"])
+    div[style*="grid-template-columns"],
+  body:has(input[placeholder*="Search education"])
+    div[style*="gridTemplateColumns"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  body:has(input[placeholder*="Search education"])
+    div[style*="flex: 1 1 500px"] {
+    flex-basis: 100% !important;
+  }
+
+  body:has(input[placeholder*="Search education"])
+    img[alt*="Education document"] {
+    max-height: 58vh !important;
+  }
+
+  body:has(input[placeholder*="Search education"])
+    button {
+    min-height: 40px;
+  }
+}
+
+/* Small mobile */
+@media (max-width: 520px) {
+  body:has(input[placeholder*="Search education"])
+    div[style*="min-height: 100vh"] {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  body:has(input[placeholder*="Search education"])
+    div[style*="width: min(920px, 100%)"] {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    padding: 16px !important;
+    border-radius: 14px !important;
+  }
+
+  body:has(input[placeholder*="Search education"])
+    input:not([type="checkbox"]):not([type="radio"]),
+  body:has(input[placeholder*="Search education"])
+    select,
+  body:has(input[placeholder*="Search education"])
+    textarea {
+    width: 100%;
+  }
+
+  body:has(input[placeholder*="Search education"])
+    button[style*="transparent"] {
+    min-height: 40px !important;
+  }
+}
+
+/* Touch and keyboard accessibility */
+@media (hover: none) {
+  body:has(input[placeholder*="Search education"])
+    button:not(:disabled):hover {
+    transform: none !important;
+  }
+}
+
+body:has(input[placeholder*="Search education"])
+  :focus-visible {
+  outline: 3px solid rgba(255, 111, 91, 0.35);
+  outline-offset: 2px;
+}
+

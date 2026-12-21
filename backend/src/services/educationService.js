@@ -187,7 +187,14 @@ const normalizeDate = (
       date.getTime()
     )
   ) {
-    return null;
+    const error =
+      new Error(
+        "Please provide a valid date."
+      );
+
+    error.statusCode = 400;
+
+    throw error;
   }
 
   return date;
@@ -1824,9 +1831,7 @@ const deleteEducationDocument = async (
     ),
   };
 
-  document.deleteOne();
-
-  await education.save();
+  await document.deleteOne();
 
   /*
    * ---------------------------------------------------------------

@@ -23,6 +23,7 @@ const {
 const {
   uploadEducationDocument,
   generateSignedEducationDocumentUrl,
+  deleteCloudinaryAsset,
 } = require("../services/cloudinaryService");
 
 /*
@@ -300,6 +301,9 @@ const deleteEducationController =
       const cloudinaryResults =
         [];
 
+      const cloudinaryCleanupFailures =
+        [];
+
       for (
         const document of documents
       ) {
@@ -311,12 +315,12 @@ const deleteEducationController =
 
         try {
           const result =
-            await require(
-              "../services/cloudinaryService"
-            ).deleteEducationDocument(
+            await deleteCloudinaryAsset(
               document.publicId,
               document.resourceType ||
-                "raw"
+                "raw",
+              document.deliveryType ||
+                "authenticated"
             );
 
           cloudinaryResults.push(
@@ -333,13 +337,25 @@ const deleteEducationController =
             "Failed to delete education document from Cloudinary:",
             cloudinaryError
           );
+
+          cloudinaryCleanupFailures.push(
+            {
+              publicId:
+                document.publicId,
+              message:
+                cloudinaryError.message ||
+                "Cloudinary cleanup failed.",
+            }
+          );
         }
       }
 
       return sendSuccess(
         res,
         200,
-        "Education record deleted successfully.",
+        cloudinaryCleanupFailures.length > 0
+          ? "Education record deleted from the database, but one or more Cloudinary files could not be deleted."
+          : "Education record deleted successfully.",
         {
           education:
             serializeEducationForAdmin(
@@ -347,6 +363,7 @@ const deleteEducationController =
             ),
           cloudinaryCleanup:
             cloudinaryResults,
+          cloudinaryCleanupFailures,
         }
       );
     } catch (error) {
@@ -449,16 +466,12 @@ const uploadEducationDocumentController =
         uploadedDocument?.publicId
       ) {
         try {
-          const {
-            deleteEducationDocument,
-          } = require(
-            "../services/cloudinaryService"
-          );
-
-          await deleteEducationDocument(
+          await deleteCloudinaryAsset(
             uploadedDocument.publicId,
             uploadedDocument.resourceType ||
-              "raw"
+              "raw",
+            uploadedDocument.deliveryType ||
+              "authenticated"
           );
         } catch (
           cleanupError
@@ -733,16 +746,12 @@ const replaceEducationDocumentController =
           result.newDocument?.publicId
       ) {
         try {
-          const {
-            deleteEducationDocument,
-          } = require(
-            "../services/cloudinaryService"
-          );
-
-          await deleteEducationDocument(
+          await deleteCloudinaryAsset(
             result.oldDocument.publicId,
             result.oldDocument.resourceType ||
-              "raw"
+              "raw",
+            result.oldDocument.deliveryType ||
+              "authenticated"
           );
         } catch (
           cloudinaryError
@@ -778,16 +787,12 @@ const replaceEducationDocumentController =
         uploadedDocument?.publicId
       ) {
         try {
-          const {
-            deleteEducationDocument,
-          } = require(
-            "../services/cloudinaryService"
-          );
-
-          await deleteEducationDocument(
+          await deleteCloudinaryAsset(
             uploadedDocument.publicId,
             uploadedDocument.resourceType ||
-              "raw"
+              "raw",
+            uploadedDocument.deliveryType ||
+              "authenticated"
           );
         } catch (
           cleanupError

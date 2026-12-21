@@ -396,6 +396,9 @@ const AdminEducation =
       setSearch,
     ] = useState("");
 
+    const educationRequestIdRef =
+      useRef(0);
+
     const [
       levelFilter,
       setLevelFilter,
@@ -605,6 +608,9 @@ const AdminEducation =
     const loadEducation =
       useCallback(
         async () => {
+          const requestId =
+            ++educationRequestIdRef.current;
+
           try {
             setLoading(true);
 
@@ -671,26 +677,41 @@ const AdminEducation =
                 `/api/admin/education?${query.toString()}`
               );
 
-            setEducationRecords(
-              Array.isArray(
-                data?.education
-              )
-                ? data.education
-                : []
-            );
+            if (
+              requestId ===
+              educationRequestIdRef.current
+            ) {
+              setEducationRecords(
+                Array.isArray(
+                  data?.education
+                )
+                  ? data.education
+                  : []
+              );
+            }
           } catch (error) {
-            console.error(
-              "Failed to load education:",
-              error
-            );
+            if (
+              requestId ===
+              educationRequestIdRef.current
+            ) {
+              console.error(
+                "Failed to load education:",
+                error
+              );
 
-            showToast(
-              "error",
-              error.message ||
-                "Failed to load education records."
-            );
+              showToast(
+                "error",
+                error.message ||
+                  "Failed to load education records."
+              );
+            }
           } finally {
-            setLoading(false);
+            if (
+              requestId ===
+              educationRequestIdRef.current
+            ) {
+              setLoading(false);
+            }
           }
         },
         [
@@ -750,7 +771,16 @@ const AdminEducation =
      */
 
     useEffect(() => {
-      loadEducation();
+      const searchDebounceTimer =
+        setTimeout(() => {
+          loadEducation();
+        }, 300);
+
+      return () => {
+        clearTimeout(
+          searchDebounceTimer
+        );
+      };
     }, [
       loadEducation,
     ]);
@@ -2701,7 +2731,7 @@ const AdminEducation =
               display:
                 "grid",
               gridTemplateColumns:
-                "minmax(220px, 1.6fr) repeat(4, minmax(140px, 1fr))",
+                "repeat(auto-fit, minmax(min(100%, 180px), 1fr))",
               gap:
                 "12px",
             }}
@@ -3693,7 +3723,7 @@ const AdminEducation =
                               display:
                                 "grid",
                               gridTemplateColumns:
-                                "minmax(0, 1.5fr) minmax(300px, 1fr)",
+                                "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
                               gap:
                                 "20px",
                             }}
@@ -5394,7 +5424,7 @@ const AdminEducation =
                       display:
                         "grid",
                       gridTemplateColumns:
-                        "repeat(2, minmax(0, 1fr))",
+                        "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
                       gap:
                         "14px",
                     }}
@@ -5732,7 +5762,7 @@ const AdminEducation =
                       display:
                         "grid",
                       gridTemplateColumns:
-                        "repeat(3, minmax(0, 1fr))",
+                        "repeat(auto-fit, minmax(min(100%, 190px), 1fr))",
                       gap:
                         "14px",
                     }}
@@ -5942,7 +5972,7 @@ const AdminEducation =
                       display:
                         "grid",
                       gridTemplateColumns:
-                        "repeat(3, minmax(0, 1fr))",
+                        "repeat(auto-fit, minmax(min(100%, 190px), 1fr))",
                       gap:
                         "14px",
                     }}
@@ -6319,7 +6349,7 @@ const AdminEducation =
                         display:
                           "grid",
                         gridTemplateColumns:
-                          "repeat(2, minmax(0, 1fr))",
+                          "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
                         gap:
                           "11px",
                       }}
