@@ -16,6 +16,9 @@ const {
 
 const {
   adminLoginRateLimiter,
+  adminForgotPasswordRateLimiter,
+  adminVerifyOtpRateLimiter,
+  adminResetPasswordRateLimiter,
 } = require("../middleware/rateLimitMiddleware");
 
 const router = express.Router();
@@ -76,6 +79,7 @@ router.post(
  * - Find active admin
  * - Generate secure OTP
  * - Store only OTP hash
+ * - Enforce the server-side OTP resend cooldown
  * - Send OTP through Resend HTTPS API
  *
  * Wrong email:
@@ -85,6 +89,7 @@ router.post(
  */
 router.post(
   "/forgot-password",
+  adminForgotPasswordRateLimiter,
   requestPasswordResetOtp
 );
 
@@ -93,11 +98,15 @@ router.post(
  * @desc    Verify password reset OTP
  * @access  Public
  *
- * Successful verification creates a temporary
- * server-side password-reset verification state.
+ * Successful verification:
+ * - Consumes the OTP
+ * - Creates a short-lived, one-time password-reset token
+ * - Returns the raw token to the client only once
+ * - Stores only the token hash on the server
  */
 router.post(
   "/verify-otp",
+  adminVerifyOtpRateLimiter,
   verifyPasswordResetOtpController
 );
 
@@ -107,16 +116,19 @@ router.post(
  * @access  Public
  *
  * Security:
- * - OTP verification required
- * - Verification expiry checked
+ * - One-time reset token required
+ * - Reset token expiry checked by the backend
+ * - Reset token consumed atomically with the password update
  * - New password validation
  * - bcrypt password hashing
  * - Password reset state cleared
  * - Old password becomes invalid
+ * - Existing admin sessions invalidated
  * - Admin must login again with new password
  */
 router.post(
   "/reset-password",
+  adminResetPasswordRateLimiter,
   resetAdminPassword
 );
 

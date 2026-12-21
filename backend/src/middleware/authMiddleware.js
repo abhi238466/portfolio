@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
+const Admin = require("../models/Admin");
 
-const protectAdmin = (req, res, next) => {
+const protectAdmin = async (req, res, next) => {
   try {
     const token = req.cookies?.portfolio_admin_token;
 
@@ -22,7 +23,32 @@ const protectAdmin = (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    if (!decoded?.sub || decoded.role !== "admin") {
+    if (
+      !decoded?.sub ||
+      decoded.role !== "admin" ||
+      !/^[a-f\d]{24}$/i.test(decoded.sub)
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "🔐 Your admin session is invalid. Please log in again.",
+      });
+    }
+
+    const admin = await Admin.findById(decoded.sub).select(
+      "isActive tokenVersion"
+    );
+
+    if (!admin || !admin.isActive) {
+      return res.status(401).json({
+        success: false,
+        message: "🔐 Your admin account is inactive or no longer exists.",
+      });
+    }
+
+    const tokenVersion = decoded.tokenVersion ?? 0;
+    const adminTokenVersion = admin.tokenVersion ?? 0;
+
+    if (tokenVersion !== adminTokenVersion) {
       return res.status(401).json({
         success: false,
         message: "🔐 Your admin session is invalid. Please log in again.",
@@ -30,11 +56,11 @@ const protectAdmin = (req, res, next) => {
     }
 
     req.admin = {
-      id: decoded.sub,
+      id: admin._id.toString(),
       role: decoded.role,
     };
 
-    next();
+    return next();
   } catch (error) {
     if (error.name === "TokenExpiredError") {
       return res.status(401).json({
@@ -43,7 +69,10 @@ const protectAdmin = (req, res, next) => {
       });
     }
 
-    if (error.name === "JsonWebTokenError") {
+    if (
+      error.name === "JsonWebTokenError" ||
+      error.name === "NotBeforeError"
+    ) {
       return res.status(401).json({
         success: false,
         message: "🔐 Your admin session is invalid. Please log in again.",
@@ -62,4 +91,3 @@ const protectAdmin = (req, res, next) => {
 module.exports = {
   protectAdmin,
 };
-

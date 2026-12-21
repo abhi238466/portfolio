@@ -58,6 +58,9 @@ function ForgotPassword() {
   const [confirmPassword, setConfirmPassword] =
     useState("");
 
+  const [resetToken, setResetToken] =
+    useState("");
+
   /*
    * =========================================================
    * UI STATE
@@ -112,6 +115,8 @@ function ForgotPassword() {
    * =========================================================
    * RESEND COUNTDOWN
    * =========================================================
+   * The backend remains authoritative for resend cooldown.
+   * This countdown is only a user-interface indicator.
    */
 
   useEffect(() => {
@@ -310,6 +315,21 @@ function ForgotPassword() {
       }
 
       if (!response.ok) {
+        const serverCooldown = Number(
+          data?.remainingSeconds ??
+          data?.retryAfterSeconds
+        );
+
+        if (
+          response.status === 429 &&
+          Number.isFinite(serverCooldown) &&
+          serverCooldown > 0
+        ) {
+          setResendSeconds(
+            Math.ceil(serverCooldown)
+          );
+        }
+
         setStatus({
           type:
             response.status === 429
@@ -332,6 +352,8 @@ function ForgotPassword() {
       setOtp(
         Array(OTP_LENGTH).fill("")
       );
+
+      setResetToken("");
 
       setResendSeconds(
         RESEND_COOLDOWN_SECONDS
@@ -570,9 +592,25 @@ function ForgotPassword() {
       }
 
       /*
-       * OTP verified successfully.
+       * OTP verified successfully. The backend must return
+       * a short-lived, one-time reset token. Keep it only
+       * in component memory; never persist it in browser storage.
        */
 
+      if (
+        typeof data?.resetToken !== "string" ||
+        !/^[a-f0-9]{64}$/i.test(data.resetToken)
+      ) {
+        setStatus({
+          type: "error",
+          message:
+            "OTP verification response was incomplete. Please request a new OTP and try again.",
+        });
+
+        return;
+      }
+
+      setResetToken(data.resetToken);
       setStage("reset");
 
       setStatus({
@@ -637,6 +675,15 @@ function ForgotPassword() {
       return;
     }
 
+    if (!/^[a-f0-9]{64}$/i.test(resetToken)) {
+      setStatus({
+        type: "warning",
+        message:
+          "Your password reset verification has expired. Please request a new OTP.",
+      });
+      return;
+    }
+
     setIsSubmitting(true);
 
     setStatus({
@@ -661,6 +708,7 @@ function ForgotPassword() {
             email: normalizedEmail,
             newPassword,
             confirmPassword,
+            resetToken,
           }),
         }
       );
@@ -709,6 +757,7 @@ function ForgotPassword() {
 
       setNewPassword("");
       setConfirmPassword("");
+      setResetToken("");
       setResendSeconds(0);
 
       /*
@@ -753,7 +802,7 @@ function ForgotPassword() {
 
     /*
      * OTP → Email
-     * Reset → OTP
+     * Reset → Login (the backend has already consumed the OTP)
      * Email → Login
      */
 
@@ -763,8 +812,6 @@ function ForgotPassword() {
       setOtp(
         Array(OTP_LENGTH).fill("")
       );
-
-      setResendSeconds(0);
 
       setStatus({
         type: "info",
@@ -776,27 +823,8 @@ function ForgotPassword() {
     }
 
     if (stage === "reset") {
-      setStage("otp");
-
-      setStatus({
-        type: "info",
-        message:
-          "🔔 Please enter the OTP sent to your email.",
-      });
-
-      setTimeout(() => {
-        const firstEmptyIndex =
-          otp.findIndex(
-            (value) => !value
-          );
-
-        otpInputRefs.current[
-          firstEmptyIndex >= 0
-            ? firstEmptyIndex
-            : OTP_LENGTH - 1
-        ]?.focus();
-      }, 100);
-
+      setResetToken("");
+      navigate("/admin/login");
       return;
     }
 
@@ -969,7 +997,7 @@ function ForgotPassword() {
       kicker: "Create new password",
       title: "Secure your account",
       description:
-        "Your identity has been verified. Create a new password for your administrator account.",
+        "Your email verification is complete. Create a new password to secure your administrator account.",
     },
   }[stage];
 

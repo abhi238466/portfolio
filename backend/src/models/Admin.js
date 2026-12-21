@@ -34,11 +34,51 @@ const adminSchema = new mongoose.Schema(
 
     /*
      * ---------------------------------------------------------
+     * LOGIN SECURITY / ACCOUNT LOCKOUT
+     * ---------------------------------------------------------
+     *
+     * Failed login attempts are tracked in MongoDB.
+     * After 4 incorrect password attempts, the account
+     * will be locked for 15 minutes.
+     *
+     * Actual lockout enforcement is implemented atomically
+     * in the login controller.
+     */
+
+    failedLoginAttempts: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    lockUntil: {
+      type: Date,
+      default: null,
+    },
+
+    /*
+     * ---------------------------------------------------------
+     * JWT SESSION INVALIDATION
+     * ---------------------------------------------------------
+     *
+     * Increment this value after password changes.
+     * Existing JWT sessions with an older version
+     * will no longer be accepted.
+     */
+
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    /*
+     * ---------------------------------------------------------
      * PASSWORD RESET / FORGOT PASSWORD
      * ---------------------------------------------------------
      *
-     * The actual OTP will never be stored in the database.
-     * Only its secure hash will be stored.
+     * The actual OTP is never stored in the database.
+     * Only its secure hash is stored.
      */
 
     resetOtpHash: {
@@ -54,6 +94,7 @@ const adminSchema = new mongoose.Schema(
     resetOtpAttempts: {
       type: Number,
       default: 0,
+      min: 0,
     },
 
     resetOtpLastSentAt: {
@@ -62,15 +103,31 @@ const adminSchema = new mongoose.Schema(
     },
 
     /*
-     * Used after successful OTP verification.
+     * ---------------------------------------------------------
+     * ONE-TIME PASSWORD RESET AUTHORIZATION
+     * ---------------------------------------------------------
      *
-     * This gives us a short-lived server-side reset state
-     * before allowing the password to be changed.
+     * After successful OTP verification, the backend issues
+     * a cryptographically random reset token to the client.
+     *
+     * Only the SHA-256 hash of that token is stored here.
+     * The raw token is never stored in MongoDB.
+     *
+     * The token is short-lived and must be supplied to the
+     * reset-password endpoint. It is consumed atomically
+     * when the password is changed.
      */
 
-    passwordResetVerifiedAt: {
+    passwordResetTokenHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+
+    passwordResetTokenExpiresAt: {
       type: Date,
       default: null,
+      select: false,
     },
   },
   {

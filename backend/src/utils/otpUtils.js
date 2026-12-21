@@ -50,7 +50,13 @@ const hashOtp = async (otp) => {
     throw new Error("OTP is required for hashing");
   }
 
-  return bcrypt.hash(otp, 12);
+  const normalizedOtp = String(otp);
+
+  if (!new RegExp(`^\\d{${OTP_LENGTH}}$`).test(normalizedOtp)) {
+    throw new Error("OTP must be a valid 6-digit number");
+  }
+
+  return bcrypt.hash(normalizedOtp, 12);
 };
 
 /*
@@ -70,8 +76,14 @@ const verifyOtp = async (
     return false;
   }
 
+  const normalizedOtp = String(otp);
+
+  if (!new RegExp(`^\\d{${OTP_LENGTH}}$`).test(normalizedOtp)) {
+    return false;
+  }
+
   return bcrypt.compare(
-    otp,
+    normalizedOtp,
     otpHash
   );
 };
@@ -108,7 +120,13 @@ const isOtpExpired = (
     return true;
   }
 
-  return new Date(expiresAt).getTime() <= Date.now();
+  const expiryTime = new Date(expiresAt).getTime();
+
+  if (Number.isNaN(expiryTime)) {
+    return true;
+  }
+
+  return expiryTime <= Date.now();
 };
 
 /*

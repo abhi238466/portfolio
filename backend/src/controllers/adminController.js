@@ -11,7 +11,7 @@ const {
   findActiveAdminByEmail,
   createPasswordResetOtp,
   verifyPasswordResetOtp,
-  isPasswordResetVerified,
+  hashPasswordResetToken,
   clearPasswordResetState,
 } = require("../services/passwordResetService");
 
@@ -19,13 +19,48 @@ const {
   sendPasswordResetOtpEmail,
 } = require("../services/emailService");
 
+const MAX_FAILED_LOGIN_ATTEMPTS = 4;
+const LOGIN_LOCK_DURATION_MINUTES = 15;
+const LOGIN_LOCK_DURATION_MS =
+  LOGIN_LOCK_DURATION_MINUTES * 60 * 1000;
+
+const getLoginLockDetails = (lockUntil) => {
+  const remainingMilliseconds =
+    new Date(lockUntil).getTime() - Date.now();
+
+  return {
+    remainingSeconds: Math.max(
+      1,
+      Math.ceil(remainingMilliseconds / 1000)
+    ),
+    remainingMinutes: Math.max(
+      1,
+      Math.ceil(remainingMilliseconds / 60000)
+    ),
+  };
+};
+
+const sendLoginLockedResponse = (res, lockUntil) => {
+  const { remainingSeconds, remainingMinutes } =
+    getLoginLockDetails(lockUntil);
+
+  return res.status(423).json({
+    success: false,
+    message:
+      `🔒 Too many incorrect login attempts. Please try again after ${remainingMinutes} minute(s).`,
+    code: "ADMIN_ACCOUNT_LOCKED",
+    retryAfterSeconds: remainingSeconds,
+    retryAfter: new Date(lockUntil).toISOString(),
+  });
+};
+
 /*
 |--------------------------------------------------------------------------
 | Helper: Create Admin Authentication Token
 |--------------------------------------------------------------------------
 */
 
-const createAdminToken = (adminId) => {
+const createAdminToken = (adminId, tokenVersion = 0) => {
   if (!process.env.JWT_SECRET) {
     throw new Error("JWT_SECRET is not configured");
   }
@@ -34,6 +69,7 @@ const createAdminToken = (adminId) => {
     {
       sub: adminId,
       role: "admin",
+      tokenVersion,
     },
     process.env.JWT_SECRET,
     {
@@ -89,7 +125,7 @@ const clearAuthCookie = (res) => {
 
 const loginAdmin = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
     /*
     |--------------------------------------------------------------------------
@@ -97,7 +133,12 @@ const loginAdmin = async (req, res) => {
     |--------------------------------------------------------------------------
     */
 
-    if (!email || !password) {
+    if (
+      typeof email !== "string" ||
+      !email.trim() ||
+      typeof password !== "string" ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message:
@@ -145,6 +186,48 @@ const loginAdmin = async (req, res) => {
 
     /*
     |--------------------------------------------------------------------------
+    | Check Account Lock
+    |--------------------------------------------------------------------------
+    */
+
+    const currentTime = new Date();
+
+    if (
+      admin.lockUntil &&
+      admin.lockUntil.getTime() > currentTime.getTime()
+    ) {
+      return sendLoginLockedResponse(res, admin.lockUntil);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Reset Expired Login Lock
+    |--------------------------------------------------------------------------
+    */
+
+    if (
+      admin.lockUntil &&
+      admin.lockUntil.getTime() <= currentTime.getTime()
+    ) {
+      await Admin.updateOne(
+        {
+          _id: admin._id,
+          lockUntil: { $lte: currentTime },
+        },
+        {
+          $set: {
+            failedLoginAttempts: 0,
+            lockUntil: null,
+          },
+        }
+      );
+
+      admin.failedLoginAttempts = 0;
+      admin.lockUntil = null;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | Compare Password
     |--------------------------------------------------------------------------
     */
@@ -156,6 +239,139 @@ const loginAdmin = async (req, res) => {
       );
 
     if (!isPasswordCorrect) {
+      /*
+      |--------------------------------------------------------------------------
+      | Atomically Record Failed Login Attempt
+      |--------------------------------------------------------------------------
+      */
+
+      const lockUntil = new Date(
+        Date.now() + LOGIN_LOCK_DURATION_MS
+      );
+
+      const updatedAdmin = await Admin.findOneAndUpdate(
+        {
+          _id: admin._id,
+          isActive: true,
+        },
+        [
+          {
+            $set: {
+              failedLoginAttempts: {
+                $add: [
+                  { $ifNull: ["$failedLoginAttempts", 0] },
+                  1,
+                ],
+              },
+              lockUntil: {
+                $cond: [
+                  {
+                    $gte: [
+                      {
+                        $add: [
+                          { $ifNull: ["$failedLoginAttempts", 0] },
+                          1,
+                        ],
+                      },
+                      MAX_FAILED_LOGIN_ATTEMPTS,
+                    ],
+                  },
+                  { $literal: lockUntil },
+                  "$lockUntil",
+                ],
+              },
+            },
+          },
+        ],
+        {
+          new: true,
+        }
+      );
+
+      if (!updatedAdmin) {
+        return res.status(401).json({
+          success: false,
+          message:
+            "🔐 Invalid email or password.",
+        });
+      }
+
+      if (
+        updatedAdmin.lockUntil &&
+        updatedAdmin.lockUntil.getTime() > Date.now()
+      ) {
+        return sendLoginLockedResponse(
+          res,
+          updatedAdmin.lockUntil
+        );
+      }
+
+      const attemptsRemaining = Math.max(
+        0,
+        MAX_FAILED_LOGIN_ATTEMPTS -
+          updatedAdmin.failedLoginAttempts
+      );
+
+      return res.status(401).json({
+        success: false,
+        message:
+          "🔐 Invalid email or password.",
+        code: "INVALID_ADMIN_CREDENTIALS",
+        attemptsRemaining,
+      });
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Update Last Login
+    |--------------------------------------------------------------------------
+    */
+
+    /*
+    |--------------------------------------------------------------------------
+    | Atomically Confirm Account Is Not Locked
+    |--------------------------------------------------------------------------
+    */
+
+    const loginTime = new Date();
+
+    const authenticatedAdmin = await Admin.findOneAndUpdate(
+      {
+        _id: admin._id,
+        isActive: true,
+        $or: [
+          { lockUntil: null },
+          { lockUntil: { $exists: false } },
+          { lockUntil: { $lte: loginTime } },
+        ],
+      },
+      {
+        $set: {
+          lastLoginAt: loginTime,
+          failedLoginAttempts: 0,
+          lockUntil: null,
+        },
+      },
+      {
+        new: true,
+      }
+    );
+
+    if (!authenticatedAdmin) {
+      const latestAdmin = await Admin.findById(admin._id).select(
+        "isActive lockUntil"
+      );
+
+      if (
+        latestAdmin?.lockUntil &&
+        latestAdmin.lockUntil.getTime() > Date.now()
+      ) {
+        return sendLoginLockedResponse(
+          res,
+          latestAdmin.lockUntil
+        );
+      }
+
       return res.status(401).json({
         success: false,
         message:
@@ -170,18 +386,9 @@ const loginAdmin = async (req, res) => {
     */
 
     const token = createAdminToken(
-      admin._id.toString()
+      authenticatedAdmin._id.toString(),
+      authenticatedAdmin.tokenVersion ?? 0
     );
-
-    /*
-    |--------------------------------------------------------------------------
-    | Update Last Login
-    |--------------------------------------------------------------------------
-    */
-
-    admin.lastLoginAt = new Date();
-
-    await admin.save();
 
     /*
     |--------------------------------------------------------------------------
@@ -202,9 +409,9 @@ const loginAdmin = async (req, res) => {
       message:
         "🎉 Welcome back! Admin login successful.",
       admin: {
-        id: admin._id,
-        name: admin.name,
-        email: admin.email,
+        id: authenticatedAdmin._id,
+        name: authenticatedAdmin.name,
+        email: authenticatedAdmin.email,
       },
     });
   } catch (error) {
@@ -346,7 +553,7 @@ const requestPasswordResetOtp = async (
     |--------------------------------------------------------------------------
     */
 
-    if (!email) {
+    if (typeof email !== "string" || !email.trim()) {
       return res.status(400).json({
         success: false,
         message:
@@ -536,7 +743,11 @@ const verifyPasswordResetOtpController =
       |--------------------------------------------------------------------------
       */
 
-      if (!email || !otp) {
+      if (
+        typeof email !== "string" ||
+        !email.trim() ||
+        (typeof otp !== "string" && typeof otp !== "number")
+      ) {
         return res.status(400).json({
           success: false,
           message:
@@ -581,8 +792,10 @@ const verifyPasswordResetOtpController =
       |--------------------------------------------------------------------------
       */
 
+      let verificationResult;
+
       try {
-        await verifyPasswordResetOtp(
+        verificationResult = await verifyPasswordResetOtp(
           admin,
           otp
         );
@@ -616,6 +829,8 @@ const verifyPasswordResetOtpController =
         message:
           "✅ OTP verified successfully. You can now create a new password.",
         resetVerified: true,
+        resetToken: verificationResult.resetToken,
+        expiresAt: verificationResult.expiresAt,
       });
     } catch (error) {
       console.error(
@@ -649,7 +864,8 @@ const resetAdminPassword = async (
       email,
       newPassword,
       confirmPassword,
-    } = req.body;
+      resetToken,
+    } = req.body || {};
 
     /*
     |--------------------------------------------------------------------------
@@ -658,9 +874,14 @@ const resetAdminPassword = async (
     */
 
     if (
-      !email ||
+      typeof email !== "string" ||
+      !email.trim() ||
+      typeof newPassword !== "string" ||
       !newPassword ||
-      !confirmPassword
+      typeof confirmPassword !== "string" ||
+      !confirmPassword ||
+      typeof resetToken !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(resetToken)
     ) {
       return res.status(400).json({
         success: false,
@@ -729,29 +950,35 @@ const resetAdminPassword = async (
 
     /*
     |--------------------------------------------------------------------------
-    | Check OTP Verification
+    | Validate One-Time Password Reset Token
     |--------------------------------------------------------------------------
     */
 
-    if (
-      !isPasswordResetVerified(admin)
-    ) {
-      /*
-      |--------------------------------------------------------------------------
-      | Clear Expired Reset State
-      |--------------------------------------------------------------------------
-      */
+    const resetTokenHash =
+      hashPasswordResetToken(resetToken);
 
-      await clearPasswordResetState(
-        admin
-      );
+    /*
+     * The token is checked again during the atomic password update.
+     * This preliminary check avoids unnecessary password hashing
+     * for an expired or already-consumed reset token.
+     */
 
+    const hasValidResetToken = await Admin.exists({
+      _id: admin._id,
+      isActive: true,
+      passwordResetTokenHash: resetTokenHash,
+      passwordResetTokenExpiresAt: {
+        $gt: new Date(),
+      },
+    });
+
+    if (!hasValidResetToken) {
       return res.status(401).json({
         success: false,
         message:
-          "⏳ Password reset verification has expired. Please request a new OTP.",
+          "⏳ Password reset verification has expired or has already been used. Please request a new OTP.",
         code:
-          "PASSWORD_RESET_VERIFICATION_EXPIRED",
+          "PASSWORD_RESET_TOKEN_INVALID",
       });
     }
 
@@ -790,26 +1017,55 @@ const resetAdminPassword = async (
 
     /*
     |--------------------------------------------------------------------------
-    | Replace Old Password
+    | Atomically Consume Reset Token + Update Password
     |--------------------------------------------------------------------------
+    |
+    | The token hash and expiry are checked in the same database
+    | operation that changes the password. This makes the token
+    | single-use, including when two reset requests arrive together.
+    |
     */
 
-    admin.password =
-      hashedPassword;
+    const resetTime = new Date();
 
-    /*
-    |--------------------------------------------------------------------------
-    | Clear Password Reset State
-    |--------------------------------------------------------------------------
-    */
+    const updatedAdmin = await Admin.findOneAndUpdate(
+      {
+        _id: admin._id,
+        isActive: true,
+        passwordResetTokenHash: resetTokenHash,
+        passwordResetTokenExpiresAt: {
+          $gt: resetTime,
+        },
+      },
+      {
+        $set: {
+          password: hashedPassword,
+          failedLoginAttempts: 0,
+          lockUntil: null,
+          resetOtpHash: null,
+          resetOtpExpiresAt: null,
+          resetOtpAttempts: 0,
+          passwordResetTokenHash: null,
+          passwordResetTokenExpiresAt: null,
+        },
+        $inc: {
+          tokenVersion: 1,
+        },
+      },
+      {
+        new: true,
+      }
+    );
 
-    admin.resetOtpHash = null;
-    admin.resetOtpExpiresAt = null;
-    admin.resetOtpAttempts = 0;
-    admin.resetOtpLastSentAt = null;
-    admin.passwordResetVerifiedAt = null;
-
-    await admin.save();
+    if (!updatedAdmin) {
+      return res.status(401).json({
+        success: false,
+        message:
+          "⏳ Password reset token has expired or has already been used. Please request a new OTP.",
+        code:
+          "PASSWORD_RESET_TOKEN_INVALID",
+      });
+    }
 
     /*
     |--------------------------------------------------------------------------

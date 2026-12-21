@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const Admin = require("../models/Admin");
 
 const {
@@ -7,6 +8,11 @@ const {
   getOtpExpiryTime,
   isOtpExpired,
 } = require("../utils/otpUtils");
+
+const PASSWORD_RESET_TOKEN_TTL_MS = 10 * 60 * 1000;
+
+const hashPasswordResetToken = (token) =>
+  crypto.createHash("sha256").update(token).digest("hex");
 
 /*
 |--------------------------------------------------------------------------
@@ -73,7 +79,7 @@ const getRemainingResendSeconds = (lastSentAt) => {
 */
 
 const createPasswordResetOtp = async (admin) => {
-  if (!admin) {
+  if (!admin || !admin._id) {
     throw new Error("Admin account not found");
   }
 
@@ -95,20 +101,81 @@ const createPasswordResetOtp = async (admin) => {
   const otp = generateOtp();
   const otpHash = await hashOtp(otp);
   const otpExpiresAt = getOtpExpiryTime();
-
-  admin.resetOtpHash = otpHash;
-  admin.resetOtpExpiresAt = otpExpiresAt;
-  admin.resetOtpAttempts = 0;
-  admin.resetOtpLastSentAt = new Date();
+  const now = new Date();
 
   /*
-   * A newly generated OTP invalidates
-   * any previous password-reset verification state.
+   * Atomically claim the resend window.
+   *
+   * This prevents simultaneous requests from generating
+   * and sending multiple OTPs within the cooldown period.
    */
 
-  admin.passwordResetVerifiedAt = null;
+  const cooldownCutoff = new Date(
+    now.getTime() -
+      OTP_RESEND_COOLDOWN_SECONDS * 1000
+  );
 
-  await admin.save();
+  const updateResult = await Admin.updateOne(
+    {
+      _id: admin._id,
+      isActive: true,
+      $or: [
+        {
+          resetOtpLastSentAt: null,
+        },
+        {
+          resetOtpLastSentAt: {
+            $exists: false,
+          },
+        },
+        {
+          resetOtpLastSentAt: {
+            $lte: cooldownCutoff,
+          },
+        },
+      ],
+    },
+    {
+      $set: {
+        resetOtpHash: otpHash,
+        resetOtpExpiresAt: otpExpiresAt,
+        resetOtpAttempts: 0,
+        resetOtpLastSentAt: now,
+        passwordResetTokenHash: null,
+        passwordResetTokenExpiresAt: null,
+      },
+    }
+  );
+
+  if (updateResult.matchedCount === 0) {
+    const latestAdmin = await Admin.findById(
+      admin._id
+    ).select("isActive resetOtpLastSentAt");
+
+    if (!latestAdmin || !latestAdmin.isActive) {
+      throw new Error("Admin account not found");
+    }
+
+    const latestRemainingSeconds =
+      getRemainingResendSeconds(
+        latestAdmin.resetOtpLastSentAt
+      );
+
+    if (latestRemainingSeconds > 0) {
+      const error = new Error(
+        `Please wait ${latestRemainingSeconds} seconds before requesting another OTP.`
+      );
+
+      error.code = "OTP_RESEND_COOLDOWN";
+      error.remainingSeconds = latestRemainingSeconds;
+
+      throw error;
+    }
+
+    throw new Error(
+      "Unable to generate OTP. Please try again."
+    );
+  }
 
   return {
     otp,
@@ -126,15 +193,13 @@ const verifyPasswordResetOtp = async (
   admin,
   enteredOtp
 ) => {
-  if (!admin) {
+  if (!admin || !admin._id) {
     throw new Error("Admin account not found");
   }
 
-  if (!enteredOtp) {
+  if (typeof enteredOtp !== "string" && typeof enteredOtp !== "number") {
     const error = new Error("OTP is required.");
-
     error.code = "OTP_REQUIRED";
-
     throw error;
   }
 
@@ -150,7 +215,6 @@ const verifyPasswordResetOtp = async (
     );
 
     error.code = "INVALID_OTP_FORMAT";
-
     throw error;
   }
 
@@ -164,29 +228,36 @@ const verifyPasswordResetOtp = async (
     );
 
     error.code = "OTP_NOT_FOUND";
-
     throw error;
   }
 
   /*
-   * Check OTP expiry.
+   * Expired OTPs are invalidated without resetting the resend
+   * timestamp, so the 60-second cooldown cannot be bypassed.
    */
 
   if (isOtpExpired(admin.resetOtpExpiresAt)) {
-    admin.resetOtpHash = null;
-    admin.resetOtpExpiresAt = null;
-    admin.resetOtpAttempts = 0;
-    admin.resetOtpLastSentAt = null;
-    admin.passwordResetVerifiedAt = null;
-
-    await admin.save();
+    await Admin.updateOne(
+      {
+        _id: admin._id,
+        resetOtpHash: admin.resetOtpHash,
+      },
+      {
+        $set: {
+          resetOtpHash: null,
+          resetOtpExpiresAt: null,
+          resetOtpAttempts: 0,
+          passwordResetTokenHash: null,
+          passwordResetTokenExpiresAt: null,
+        },
+      }
+    );
 
     const error = new Error(
       "Your OTP has expired. Please request a new OTP."
     );
 
     error.code = "OTP_EXPIRED";
-
     throw error;
   }
 
@@ -195,20 +266,27 @@ const verifyPasswordResetOtp = async (
    */
 
   if (admin.resetOtpAttempts >= MAX_OTP_ATTEMPTS) {
-    admin.resetOtpHash = null;
-    admin.resetOtpExpiresAt = null;
-    admin.resetOtpAttempts = 0;
-    admin.resetOtpLastSentAt = null;
-    admin.passwordResetVerifiedAt = null;
-
-    await admin.save();
+    await Admin.updateOne(
+      {
+        _id: admin._id,
+        resetOtpHash: admin.resetOtpHash,
+      },
+      {
+        $set: {
+          resetOtpHash: null,
+          resetOtpExpiresAt: null,
+          resetOtpAttempts: 0,
+          passwordResetTokenHash: null,
+          passwordResetTokenExpiresAt: null,
+        },
+      }
+    );
 
     const error = new Error(
       "Too many incorrect OTP attempts. Please request a new OTP."
     );
 
     error.code = "OTP_MAX_ATTEMPTS";
-
     throw error;
   }
 
@@ -222,27 +300,143 @@ const verifyPasswordResetOtp = async (
    */
 
   if (!isValidOtp) {
-    admin.resetOtpAttempts += 1;
+    /*
+     * Increment attempts atomically only while the same OTP
+     * is active, unexpired and below the maximum attempt limit.
+     */
+
+    const updatedAdmin = await Admin.findOneAndUpdate(
+      {
+        _id: admin._id,
+        isActive: true,
+        resetOtpHash: admin.resetOtpHash,
+        resetOtpExpiresAt: {
+          $gt: new Date(),
+        },
+        resetOtpAttempts: {
+          $lt: MAX_OTP_ATTEMPTS,
+        },
+      },
+      {
+        $inc: {
+          resetOtpAttempts: 1,
+        },
+      },
+      {
+        new: true,
+        projection: {
+          resetOtpAttempts: 1,
+        },
+      }
+    );
+
+    if (!updatedAdmin) {
+      const latestAdmin = await Admin.findById(
+        admin._id
+      ).select(
+        "isActive resetOtpHash resetOtpExpiresAt resetOtpAttempts"
+      );
+
+      if (
+        !latestAdmin ||
+        !latestAdmin.isActive ||
+        !latestAdmin.resetOtpHash ||
+        !latestAdmin.resetOtpExpiresAt
+      ) {
+        const error = new Error(
+          "No active OTP found. Please request a new OTP."
+        );
+
+        error.code = "OTP_NOT_FOUND";
+        throw error;
+      }
+
+      if (isOtpExpired(latestAdmin.resetOtpExpiresAt)) {
+        await Admin.updateOne(
+          {
+            _id: admin._id,
+            resetOtpHash: latestAdmin.resetOtpHash,
+          },
+          {
+            $set: {
+              resetOtpHash: null,
+              resetOtpExpiresAt: null,
+              resetOtpAttempts: 0,
+              passwordResetTokenHash: null,
+              passwordResetTokenExpiresAt: null,
+            },
+          }
+        );
+
+        const error = new Error(
+          "Your OTP has expired. Please request a new OTP."
+        );
+
+        error.code = "OTP_EXPIRED";
+        throw error;
+      }
+
+      if (
+        latestAdmin.resetOtpAttempts >= MAX_OTP_ATTEMPTS
+      ) {
+        await Admin.updateOne(
+          {
+            _id: admin._id,
+            resetOtpHash: latestAdmin.resetOtpHash,
+          },
+          {
+            $set: {
+              resetOtpHash: null,
+              resetOtpExpiresAt: null,
+              resetOtpAttempts: 0,
+              passwordResetTokenHash: null,
+              passwordResetTokenExpiresAt: null,
+            },
+          }
+        );
+
+        const error = new Error(
+          "Too many incorrect OTP attempts. Please request a new OTP."
+        );
+
+        error.code = "OTP_MAX_ATTEMPTS";
+        throw error;
+      }
+
+      const error = new Error(
+        "Your OTP has changed. Please use the latest OTP."
+      );
+
+      error.code = "OTP_CHANGED";
+      throw error;
+    }
 
     const attemptsRemaining = Math.max(
       0,
-      MAX_OTP_ATTEMPTS - admin.resetOtpAttempts
+      MAX_OTP_ATTEMPTS - updatedAdmin.resetOtpAttempts
     );
 
     /*
-     * Invalidate OTP immediately after
-     * the final unsuccessful attempt.
+     * Invalidate OTP immediately after the final unsuccessful attempt.
      */
 
-    if (admin.resetOtpAttempts >= MAX_OTP_ATTEMPTS) {
-      admin.resetOtpHash = null;
-      admin.resetOtpExpiresAt = null;
-      admin.resetOtpAttempts = 0;
-      admin.resetOtpLastSentAt = null;
-      admin.passwordResetVerifiedAt = null;
+    if (updatedAdmin.resetOtpAttempts >= MAX_OTP_ATTEMPTS) {
+      await Admin.updateOne(
+        {
+          _id: admin._id,
+          resetOtpHash: admin.resetOtpHash,
+        },
+        {
+          $set: {
+            resetOtpHash: null,
+            resetOtpExpiresAt: null,
+            resetOtpAttempts: 0,
+            passwordResetTokenHash: null,
+            passwordResetTokenExpiresAt: null,
+          },
+        }
+      );
     }
-
-    await admin.save();
 
     const error = new Error(
       attemptsRemaining > 0
@@ -256,73 +450,60 @@ const verifyPasswordResetOtp = async (
         : "OTP_MAX_ATTEMPTS";
 
     error.attemptsRemaining = attemptsRemaining;
-
     throw error;
   }
 
   /*
    * Successful OTP verification.
    *
-   * We do NOT change the password here.
-   * Instead, we create a short-lived verified
-   * reset state that the password reset endpoint
-   * will check.
+   * Create a cryptographically random, short-lived, one-time reset
+   * token. Only its SHA-256 hash is stored in the database.
    */
 
-  admin.passwordResetVerifiedAt = new Date();
+  const resetToken = crypto.randomBytes(32).toString("hex");
+  const resetTokenHash = hashPasswordResetToken(resetToken);
+  const verifiedAt = new Date();
+  const resetTokenExpiresAt = new Date(
+    verifiedAt.getTime() + PASSWORD_RESET_TOKEN_TTL_MS
+  );
 
-  /*
-   * OTP becomes unusable after successful verification.
-   */
+  const verificationResult = await Admin.updateOne(
+    {
+      _id: admin._id,
+      isActive: true,
+      resetOtpHash: admin.resetOtpHash,
+      resetOtpExpiresAt: {
+        $gt: verifiedAt,
+      },
+      resetOtpAttempts: {
+        $lt: MAX_OTP_ATTEMPTS,
+      },
+    },
+    {
+      $set: {
+        resetOtpHash: null,
+        resetOtpExpiresAt: null,
+        resetOtpAttempts: 0,
+        passwordResetTokenHash: resetTokenHash,
+        passwordResetTokenExpiresAt: resetTokenExpiresAt,
+      },
+    }
+  );
 
-  admin.resetOtpHash = null;
-  admin.resetOtpExpiresAt = null;
-  admin.resetOtpAttempts = 0;
-  admin.resetOtpLastSentAt = null;
+  if (verificationResult.matchedCount === 0) {
+    const error = new Error(
+      "Your OTP is no longer valid. Please request a new OTP."
+    );
 
-  await admin.save();
+    error.code = "OTP_NOT_FOUND";
+    throw error;
+  }
 
   return {
     success: true,
-    verifiedAt: admin.passwordResetVerifiedAt,
+    resetToken,
+    expiresAt: resetTokenExpiresAt,
   };
-};
-
-/*
-|--------------------------------------------------------------------------
-| Check Password Reset Verification
-|--------------------------------------------------------------------------
-|
-| Password can only be changed after successful OTP
-| verification.
-|
-*/
-
-const isPasswordResetVerified = (admin) => {
-  if (!admin || !admin.passwordResetVerifiedAt) {
-    return false;
-  }
-
-  const verifiedAt = new Date(
-    admin.passwordResetVerifiedAt
-  ).getTime();
-
-  if (Number.isNaN(verifiedAt)) {
-    return false;
-  }
-
-  /*
-   * Password reset verification remains valid
-   * for 10 minutes.
-   */
-
-  const verificationWindowMs =
-    10 * 60 * 1000;
-
-  return (
-    Date.now() - verifiedAt <=
-    verificationWindowMs
-  );
 };
 
 /*
@@ -332,17 +513,30 @@ const isPasswordResetVerified = (admin) => {
 */
 
 const clearPasswordResetState = async (admin) => {
-  if (!admin) {
+  if (!admin || !admin._id) {
     return;
   }
 
-  admin.resetOtpHash = null;
-  admin.resetOtpExpiresAt = null;
-  admin.resetOtpAttempts = 0;
-  admin.resetOtpLastSentAt = null;
-  admin.passwordResetVerifiedAt = null;
+  /*
+   * Keep resetOtpLastSentAt intact. Clearing it after an email
+   * delivery failure or OTP invalidation would bypass the resend
+   * cooldown and permit repeated email requests.
+   */
 
-  await admin.save();
+  await Admin.updateOne(
+    {
+      _id: admin._id,
+    },
+    {
+      $set: {
+        resetOtpHash: null,
+        resetOtpExpiresAt: null,
+        resetOtpAttempts: 0,
+        passwordResetTokenHash: null,
+        passwordResetTokenExpiresAt: null,
+      },
+    }
+  );
 };
 
 /*
@@ -358,6 +552,7 @@ module.exports = {
   getRemainingResendSeconds,
   createPasswordResetOtp,
   verifyPasswordResetOtp,
-  isPasswordResetVerified,
+  hashPasswordResetToken,
+  PASSWORD_RESET_TOKEN_TTL_MS,
   clearPasswordResetState,
 };

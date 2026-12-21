@@ -123,7 +123,9 @@ function AdminLogin() {
       };
     }
 
-    if (!email.includes("@")) {
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(email)) {
       return {
         type: "warning",
         message: "Please enter a valid email address.",
@@ -206,13 +208,22 @@ function AdminLogin() {
           data?.message ||
           "Unable to sign in. Please check your credentials and try again.";
 
-        setStatus({
-          type:
-            response.status === 429
-              ? "warning"
-              : "error",
+        const isSecurityLimitResponse =
+          response.status === 423 || response.status === 429;
 
-          message: errorMessage,
+        const attemptsRemaining = data?.attemptsRemaining;
+
+        const messageWithAttemptInfo =
+          typeof attemptsRemaining === "number" &&
+          !isSecurityLimitResponse
+            ? `${errorMessage} ${attemptsRemaining} ${
+                attemptsRemaining === 1 ? "attempt" : "attempts"
+              } remaining before your account is temporarily locked.`
+            : errorMessage;
+
+        setStatus({
+          type: isSecurityLimitResponse ? "warning" : "error",
+          message: messageWithAttemptInfo,
         });
 
         return;
@@ -349,8 +360,8 @@ function AdminLogin() {
       {status.message && (
         <div
           className={`admin-login-toast admin-login-toast-${status.type}`}
-          role="status"
-          aria-live="polite"
+          role={status.type === "error" ? "alert" : "status"}
+          aria-live={status.type === "error" ? "assertive" : "polite"}
         >
           <div className="admin-login-toast-icon">
             {renderToastIcon()}
@@ -476,6 +487,7 @@ function AdminLogin() {
                   name="email"
                   type="email"
                   value={formData.email}
+                  required
                   onChange={handleChange}
                   placeholder="Enter your admin email"
                   autoComplete="username"
@@ -527,6 +539,7 @@ function AdminLogin() {
                   }
                   value={formData.password}
                   onChange={handleChange}
+                  required
                   placeholder="Enter your password"
                   autoComplete="current-password"
                   disabled={isSubmitting}
