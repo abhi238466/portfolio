@@ -1,3 +1,4 @@
+
 const Hero = require("../models/Hero");
 
 /**
@@ -313,10 +314,7 @@ const normalizeHeroPayload = (payload = {}, existingHero = null) => {
       ? payload.headline
       : existing.headline,
     "Hero headline",
-    MAX_HEADLINE_LENGTH,
-    {
-      required: true,
-    }
+    MAX_HEADLINE_LENGTH
   );
 
   const description = normalizeString(
@@ -324,10 +322,7 @@ const normalizeHeroPayload = (payload = {}, existingHero = null) => {
       ? payload.description
       : existing.description,
     "Hero description",
-    MAX_DESCRIPTION_LENGTH,
-    {
-      required: true,
-    }
+    MAX_DESCRIPTION_LENGTH
   );
 
   const animatedTitles = normalizeAnimatedTitles(

@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 /**
@@ -94,6 +95,7 @@ const heroSchema = new mongoose.Schema(
      */
     headline: {
       type: String,
+      
       trim: true,
       maxlength: 160,
       default: "",
@@ -104,6 +106,7 @@ const heroSchema = new mongoose.Schema(
      */
     description: {
       type: String,
+     
       trim: true,
       maxlength: 600,
       default: "",
