@@ -1779,3 +1779,139 @@
     transition: none;
   }
 }
+
+
+/* =========================================================
+   WELCOME ART / ORBITING PARTICLES
+   Keeps the existing warm editorial design while making the
+   decorative artwork feel more alive and visibly animated.
+   ========================================================= */
+
+.admin-dashboard-welcome-art {
+  isolation: isolate;
+}
+
+.admin-dashboard-art-ring-one {
+  animation: adminDashboardRingPulse 3.8s ease-in-out infinite;
+}
+
+.admin-dashboard-art-ring-two {
+  animation: adminDashboardRingRotate 8s linear infinite;
+  transform-origin: center;
+}
+
+.admin-dashboard-art-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.admin-dashboard-art-particle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  opacity: 0;
+  background: var(--admin-coral);
+  box-shadow: 0 0 12px rgba(255, 111, 91, 0.42);
+  transform: translate(-50%, -50%) scale(0.45);
+  animation: adminDashboardParticleBurst 2.8s ease-out infinite;
+}
+
+.admin-dashboard-art-particle-one {
+  --particle-x: 0px;
+  --particle-y: -88px;
+  animation-delay: 0s;
+}
+
+.admin-dashboard-art-particle-two {
+  --particle-x: 76px;
+  --particle-y: -43px;
+  animation-delay: 0.38s;
+}
+
+.admin-dashboard-art-particle-three {
+  --particle-x: 76px;
+  --particle-y: 43px;
+  animation-delay: 0.76s;
+}
+
+.admin-dashboard-art-particle-four {
+  --particle-x: 0px;
+  --particle-y: 88px;
+  animation-delay: 1.14s;
+}
+
+.admin-dashboard-art-particle-five {
+  --particle-x: -76px;
+  --particle-y: 43px;
+  animation-delay: 1.52s;
+}
+
+.admin-dashboard-art-particle-six {
+  --particle-x: -76px;
+  --particle-y: -43px;
+  animation-delay: 1.9s;
+}
+
+@keyframes adminDashboardRingPulse {
+  0%,
+  100% {
+    opacity: 0.48;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.045);
+  }
+}
+
+@keyframes adminDashboardRingRotate {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes adminDashboardParticleBurst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+
+  18% {
+    opacity: 0.95;
+  }
+
+  72% {
+    opacity: 0.72;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(
+      calc(-50% + var(--particle-x)),
+      calc(-50% + var(--particle-y))
+    ) scale(0.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-dashboard-art-ring-one,
+  .admin-dashboard-art-ring-two,
+  .admin-dashboard-art-particle {
+    animation: none;
+  }
+
+  .admin-dashboard-art-particle {
+    opacity: 0.45;
+    transform: translate(-50%, -50%);
+  }
+}

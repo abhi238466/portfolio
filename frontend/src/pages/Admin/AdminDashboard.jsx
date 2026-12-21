@@ -513,7 +513,7 @@ function AdminDashboard() {
               <span className="admin-dashboard-live-dot" />
 
               <span>
-                System online
+                Private admin workspace
               </span>
             </div>
 
@@ -603,6 +603,15 @@ function AdminDashboard() {
 
                   <div className="admin-dashboard-art-ring admin-dashboard-art-ring-two" />
 
+                  <div className="admin-dashboard-art-particles">
+                    <span className="admin-dashboard-art-particle admin-dashboard-art-particle-one" />
+                    <span className="admin-dashboard-art-particle admin-dashboard-art-particle-two" />
+                    <span className="admin-dashboard-art-particle admin-dashboard-art-particle-three" />
+                    <span className="admin-dashboard-art-particle admin-dashboard-art-particle-four" />
+                    <span className="admin-dashboard-art-particle admin-dashboard-art-particle-five" />
+                    <span className="admin-dashboard-art-particle admin-dashboard-art-particle-six" />
+                  </div>
+
                   <div className="admin-dashboard-art-core">
 
                     <Sparkles
@@ -634,11 +643,11 @@ function AdminDashboard() {
                   <div className="admin-dashboard-stat-copy">
 
                     <span>
-                      Content system
+                      CMS workspace
                     </span>
 
                     <strong>
-                      Connected
+                      {dashboardSections.length} management areas
                     </strong>
 
                   </div>
@@ -661,11 +670,11 @@ function AdminDashboard() {
                   <div className="admin-dashboard-stat-copy">
 
                     <span>
-                      Public portfolio
+                      Public website
                     </span>
 
                     <strong>
-                      Available
+                      Ready to visit
                     </strong>
 
                   </div>
@@ -688,11 +697,11 @@ function AdminDashboard() {
                   <div className="admin-dashboard-stat-copy">
 
                     <span>
-                      Workspace
+                      Admin access
                     </span>
 
                     <strong>
-                      Protected
+                      Login protected
                     </strong>
 
                   </div>
