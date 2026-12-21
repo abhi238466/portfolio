@@ -1,4 +1,5 @@
 const Profile = require("../models/Profile");
+const mongoose = require("mongoose");
 
 /*
 |--------------------------------------------------------------------------
@@ -82,6 +83,16 @@ const ALLOWED_RESUME_MIME_TYPE =
 |--------------------------------------------------------------------------
 */
 
+const isPlainObject = (
+  value
+) => {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value)
+  );
+};
+
 const normalizeString = (
   value,
   defaultValue = ""
@@ -93,7 +104,13 @@ const normalizeString = (
     return defaultValue;
   }
 
-  return String(value).trim();
+  if (typeof value !== "string") {
+    throw new Error(
+      "Text values must be provided as strings."
+    );
+  }
+
+  return value.trim();
 };
 
 /*
@@ -145,8 +162,11 @@ const isValidHttpUrl = (
       new URL(value);
 
     return (
-      url.protocol === "http:" ||
-      url.protocol === "https:"
+      (url.protocol === "http:" ||
+        url.protocol === "https:") &&
+      Boolean(url.hostname) &&
+      !url.username &&
+      !url.password
     );
   } catch {
     return false;
@@ -169,18 +189,43 @@ const isValidLinkType = (
 
 /*
 |--------------------------------------------------------------------------
+| PROFESSIONAL LINK URL VALIDATION
+|--------------------------------------------------------------------------
+*/
+
+const isValidProfessionalLinkUrl = (
+  value,
+  type
+) => {
+  if (isValidHttpUrl(value)) {
+    return true;
+  }
+
+  if (type !== "email") {
+    return false;
+  }
+
+  const email = value
+    .toLowerCase()
+    .startsWith("mailto:")
+    ? value.slice(7).split("?")[0]
+    : value;
+
+  return Boolean(email) && isValidEmail(email);
+};
+
+/*
+|--------------------------------------------------------------------------
 | LINK NORMALIZATION
 |--------------------------------------------------------------------------
 */
 
 const normalizeLink = (
   link,
-  index = 0
+  index = 0,
+  allowId = true
 ) => {
-  if (
-    !link ||
-    typeof link !== "object"
-  ) {
+  if (!isPlainObject(link)) {
     throw new Error(
       "Invalid professional link data."
     );
@@ -226,46 +271,76 @@ const normalizeLink = (
     );
   }
 
-  if (!isValidHttpUrl(url)) {
-    throw new Error(
-      `Please provide a valid HTTP or HTTPS URL for "${label}".`
-    );
-  }
-
   if (!isValidLinkType(type)) {
     throw new Error(
       `Invalid professional link type for "${label}".`
     );
   }
 
+  if (!isValidProfessionalLinkUrl(url, type)) {
+    throw new Error(
+      type === "email"
+        ? `Please provide a valid email address, mailto link, or HTTP/HTTPS URL for "${label}".`
+        : `Please provide a valid HTTP or HTTPS URL for "${label}".`
+    );
+  }
+
+  if (
+    link.visible !== undefined &&
+    typeof link.visible !== "boolean"
+  ) {
+    throw new Error(
+      `Visibility for "${label}" must be true or false.`
+    );
+  }
+
+  let linkId;
+
+  if (
+    link._id !== undefined &&
+    link._id !== null &&
+    link._id !== ""
+  ) {
+    if (!allowId) {
+      throw new Error(
+        "A new professional link cannot include an existing link ID."
+      );
+    }
+
+    linkId = String(link._id);
+
+    if (!mongoose.Types.ObjectId.isValid(linkId)) {
+      throw new Error(
+        `Invalid professional link ID for "${label}".`
+      );
+    }
+  }
+
+  let displayOrder = index;
+
+  if (link.displayOrder !== undefined) {
+    if (
+      !Number.isSafeInteger(link.displayOrder) ||
+      link.displayOrder < 0
+    ) {
+      throw new Error(
+        `Display order for "${label}" must be a non-negative integer.`
+      );
+    }
+
+    displayOrder = link.displayOrder;
+  }
+
   return {
-    _id: link._id,
-
+    ...(linkId ? { _id: linkId } : {}),
     label,
-
     url,
-
     type,
-
     visible:
-      typeof link.visible ===
-      "boolean"
+      typeof link.visible === "boolean"
         ? link.visible
         : true,
-
-    displayOrder:
-      Number.isFinite(
-        Number(
-          link.displayOrder
-        )
-      )
-        ? Math.max(
-            0,
-            Number(
-              link.displayOrder
-            )
-          )
-        : index,
+    displayOrder,
   };
 };
 
@@ -278,30 +353,43 @@ const normalizeLink = (
 const normalizeLinks = (
   links
 ) => {
-  if (
-    links === undefined
-  ) {
-    return undefined;
-  }
-
-  if (
-    !Array.isArray(links)
-  ) {
+  if (!Array.isArray(links)) {
     throw new Error(
       "Professional links must be provided as an array."
     );
   }
 
-  return links.map(
-    (
-      link,
-      index
-    ) =>
-      normalizeLink(
+  const normalizedLinks =
+    links.map(
+      (
         link,
         index
-      )
+      ) =>
+        normalizeLink(
+          link,
+          index
+        )
+    );
+
+  const linkIds = new Set();
+
+  normalizedLinks.forEach(
+    (link) => {
+      if (!link._id) {
+        return;
+      }
+
+      if (linkIds.has(link._id)) {
+        throw new Error(
+          "Professional link IDs must be unique."
+        );
+      }
+
+      linkIds.add(link._id);
+    }
   );
+
+  return normalizedLinks;
 };
 
 /*
@@ -311,33 +399,41 @@ const normalizeLinks = (
 */
 
 const normalizeVisibility = (
-  visibility = {}
+  visibility = {},
+  fallback = DEFAULT_PROFILE_DATA.visibility
 ) => {
-  return {
-    email:
-      typeof visibility.email ===
-      "boolean"
-        ? visibility.email
-        : true,
+  if (!isPlainObject(visibility)) {
+    throw new Error(
+      "Visibility settings must be provided as an object."
+    );
+  }
 
-    phone:
-      typeof visibility.phone ===
-      "boolean"
-        ? visibility.phone
-        : true,
+  const normalizedVisibility = {};
 
-    currentAddress:
-      typeof visibility.currentAddress ===
-      "boolean"
-        ? visibility.currentAddress
-        : false,
+  Object.keys(
+    DEFAULT_PROFILE_DATA.visibility
+  ).forEach(
+    (field) => {
+      const value = visibility[field];
 
-    permanentAddress:
-      typeof visibility.permanentAddress ===
-      "boolean"
-        ? visibility.permanentAddress
-        : false,
-  };
+      if (value === undefined) {
+        normalizedVisibility[field] =
+          fallback[field];
+
+        return;
+      }
+
+      if (typeof value !== "boolean") {
+        throw new Error(
+          `Visibility setting "${field}" must be true or false.`
+        );
+      }
+
+      normalizedVisibility[field] = value;
+    }
+  );
+
+  return normalizedVisibility;
 };
 
 /*
@@ -465,20 +561,15 @@ const validateCloudFileMetadata = (
   fileData,
   type
 ) => {
-  if (
-    !fileData ||
-    typeof fileData !==
-      "object"
-  ) {
+  if (!isPlainObject(fileData)) {
     throw new Error(
       `${type} file data is required.`
     );
   }
 
   if (
-    !fileData.url ||
-    typeof fileData.url !==
-      "string"
+    typeof fileData.url !== "string" ||
+    !fileData.url.trim()
   ) {
     throw new Error(
       `${type} file URL is required.`
@@ -486,52 +577,168 @@ const validateCloudFileMetadata = (
   }
 
   if (
-    !fileData.publicId ||
-    typeof fileData.publicId !==
-      "string"
+    typeof fileData.publicId !== "string" ||
+    !fileData.publicId.trim()
   ) {
     throw new Error(
       `${type} cloud storage reference is required.`
     );
   }
 
+  let fileUrl;
+
+  try {
+    fileUrl = new URL(fileData.url);
+  } catch {
+    throw new Error(
+      `${type} file URL must be a valid Cloudinary URL.`
+    );
+  }
+
   if (
-    !isValidHttpUrl(
-      fileData.url
+    fileUrl.protocol !== "https:" ||
+    fileUrl.hostname !== "res.cloudinary.com" ||
+    fileUrl.username ||
+    fileUrl.password
+  ) {
+    throw new Error(
+      `${type} file URL must point to secure Cloudinary storage.`
+    );
+  }
+
+  const publicId =
+    fileData.publicId.trim();
+
+  if (
+    publicId.length > 255 ||
+    publicId.startsWith("/") ||
+    publicId.includes("..") ||
+    publicId.includes("\\") ||
+    /[?#\s]/.test(publicId)
+  ) {
+    throw new Error(
+      `${type} cloud storage reference is invalid.`
+    );
+  }
+
+  const isResume =
+    type.toLowerCase() === "resume";
+
+  const expectedFolder =
+    isResume
+      ? "portfolio/resume/"
+      : "portfolio/profile/";
+
+  if (!publicId.startsWith(expectedFolder)) {
+    throw new Error(
+      `${type} cloud storage reference is outside the approved storage folder.`
+    );
+  }
+
+  if (isResume) {
+    if (
+      !fileUrl.pathname.includes("/raw/authenticated/")
+    ) {
+      throw new Error(
+        "Resume must use authenticated Cloudinary raw storage."
+      );
+    }
+
+    if (
+      fileData.resourceType !== "raw" ||
+      fileData.deliveryType !== "authenticated"
+    ) {
+      throw new Error(
+        "Resume storage metadata is invalid."
+      );
+    }
+
+    if (
+      fileData.mimeType !== ALLOWED_RESUME_MIME_TYPE
+    ) {
+      throw new Error(
+        "Resume must be a PDF file."
+      );
+    }
+  } else {
+    if (
+      !fileUrl.pathname.includes("/image/upload/")
+    ) {
+      throw new Error(
+        "Profile photo must use public Cloudinary image storage."
+      );
+    }
+
+    if (
+      fileData.resourceType !== undefined &&
+      fileData.resourceType !== "image"
+    ) {
+      throw new Error(
+        "Profile photo storage type is invalid."
+      );
+    }
+
+    if (
+      fileData.deliveryType !== undefined &&
+      fileData.deliveryType !== "upload"
+    ) {
+      throw new Error(
+        "Profile photo delivery type is invalid."
+      );
+    }
+
+    if (
+      ![
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+      ].includes(fileData.mimeType)
+    ) {
+      throw new Error(
+        "Profile photo must be JPG, JPEG, PNG, or WEBP."
+      );
+    }
+  }
+
+  if (
+    typeof fileData.originalName !== "string" ||
+    !fileData.originalName.trim() ||
+    fileData.originalName.length > 255
+  ) {
+    throw new Error(
+      `${type} file name must contain 1 to 255 characters.`
+    );
+  }
+
+  if (
+    !Number.isSafeInteger(fileData.size) ||
+    fileData.size <= 0
+  ) {
+    throw new Error(
+      `${type} file size is invalid.`
+    );
+  }
+
+  if (
+    fileData.visible !== undefined &&
+    typeof fileData.visible !== "boolean"
+  ) {
+    throw new Error(
+      `${type} visibility must be true or false.`
+    );
+  }
+
+  if (
+    fileData.format !== undefined &&
+    fileData.format !== null &&
+    (
+      typeof fileData.format !== "string" ||
+      fileData.format.length > 20
     )
   ) {
     throw new Error(
-      `${type} file URL must be a valid HTTP/HTTPS URL.`
+      `${type} file format is invalid.`
     );
-  }
-
-  if (
-    fileData.originalName &&
-    String(
-      fileData.originalName
-    ).length > 255
-  ) {
-    throw new Error(
-      `${type} file name cannot exceed 255 characters.`
-    );
-  }
-
-  if (
-    fileData.size !==
-      undefined &&
-    fileData.size !== null
-  ) {
-    const size =
-      Number(fileData.size);
-
-    if (
-      !Number.isFinite(size) ||
-      size < 0
-    ) {
-      throw new Error(
-        `${type} file size is invalid.`
-      );
-    }
   }
 
   return fileData;
@@ -583,6 +790,12 @@ const createProfile =
   async (
     profileData = {}
   ) => {
+    if (!isPlainObject(profileData)) {
+      throw new Error(
+        "Profile data must be provided as an object."
+      );
+    }
+
     const existingProfile =
       await Profile.findOne(
         {}
@@ -606,14 +819,30 @@ const createProfile =
       );
 
     const links =
-      normalizeLinks(
-        profileData.links
-      ) || [];
+      profileData.links === undefined
+        ? []
+        : normalizeLinks(
+            profileData.links
+          );
 
     const visibility =
       normalizeVisibility(
         profileData.visibility
       );
+
+    if (profileData.profilePhoto) {
+      validateCloudFileMetadata(
+        profileData.profilePhoto,
+        "Profile photo"
+      );
+    }
+
+    if (profileData.resume) {
+      validateCloudFileMetadata(
+        profileData.resume,
+        "Resume"
+      );
+    }
 
     const profile =
       await Profile.create({
@@ -653,13 +882,9 @@ const updateProfile =
   async (
     profileData
   ) => {
-    if (
-      !profileData ||
-      typeof profileData !==
-        "object"
-    ) {
+    if (!isPlainObject(profileData)) {
       throw new Error(
-        "Profile update data is required."
+        "Profile update data must be provided as an object."
       );
     }
 
@@ -774,7 +999,13 @@ const updateProfile =
     ) {
       profile.visibility =
         normalizeVisibility(
-          profileData.visibility
+          profileData.visibility,
+          {
+            ...DEFAULT_PROFILE_DATA.visibility,
+            ...(profile.visibility?.toObject
+              ? profile.visibility.toObject()
+              : profile.visibility || {}),
+          }
         );
     }
 
@@ -817,15 +1048,6 @@ const updateProfile =
           "Resume"
         );
 
-        if (
-          profileData.resume.mimeType &&
-          profileData.resume.mimeType !==
-            ALLOWED_RESUME_MIME_TYPE
-        ) {
-          throw new Error(
-            "Resume must be a PDF file."
-          );
-        }
       }
 
       profile.resume =
@@ -859,6 +1081,11 @@ const updateProfileLinks =
   async (
     links
   ) => {
+    const normalizedLinks =
+      normalizeLinks(
+        links
+      );
+
     const profile =
       await Profile.findOne(
         {}
@@ -875,11 +1102,6 @@ const updateProfileLinks =
 
       throw error;
     }
-
-    const normalizedLinks =
-      normalizeLinks(
-        links
-      );
 
     profile.links =
       normalizedLinks;
@@ -919,7 +1141,8 @@ const addProfessionalLink =
     const newLink =
       normalizeLink(
         linkData,
-        profile.links.length
+        profile.links.length,
+        false
       );
 
     profile.links.push(
@@ -959,9 +1182,15 @@ const updateProfessionalLink =
     linkId,
     linkData
   ) => {
-    if (!linkId) {
+    if (!mongoose.Types.ObjectId.isValid(linkId)) {
       throw new Error(
-        "Professional link ID is required."
+        "A valid professional link ID is required."
+      );
+    }
+
+    if (!isPlainObject(linkData)) {
+      throw new Error(
+        "Professional link update data must be provided as an object."
       );
     }
 
@@ -1074,9 +1303,9 @@ const deleteProfessionalLink =
   async (
     linkId
   ) => {
-    if (!linkId) {
+    if (!mongoose.Types.ObjectId.isValid(linkId)) {
       throw new Error(
-        "Professional link ID is required."
+        "A valid professional link ID is required."
       );
     }
 
@@ -1155,9 +1384,9 @@ const updateProfessionalLinkVisibility =
     linkId,
     visible
   ) => {
-    if (!linkId) {
+    if (!mongoose.Types.ObjectId.isValid(linkId)) {
       throw new Error(
-        "Professional link ID is required."
+        "A valid professional link ID is required."
       );
     }
 
@@ -1222,13 +1451,26 @@ const updateProfileVisibility =
   async (
     visibility
   ) => {
-    if (
-      !visibility ||
-      typeof visibility !==
-        "object"
-    ) {
+    if (!isPlainObject(visibility)) {
       throw new Error(
-        "Visibility settings are required."
+        "Visibility settings must be provided as an object."
+      );
+    }
+
+    const allowedVisibilityFields =
+      Object.keys(
+        DEFAULT_PROFILE_DATA.visibility
+      );
+
+    const hasVisibilityUpdate =
+      allowedVisibilityFields.some(
+        (field) =>
+          visibility[field] !== undefined
+      );
+
+    if (!hasVisibilityUpdate) {
+      throw new Error(
+        "At least one valid visibility setting is required."
       );
     }
 
@@ -1251,7 +1493,13 @@ const updateProfileVisibility =
 
     profile.visibility =
       normalizeVisibility(
-        visibility
+        visibility,
+        {
+          ...DEFAULT_PROFILE_DATA.visibility,
+          ...(profile.visibility?.toObject
+            ? profile.visibility.toObject()
+            : profile.visibility || {}),
+        }
       );
 
     await profile.save();
@@ -1294,21 +1542,6 @@ const setProfilePhoto =
       photoData,
       "Profile photo"
     );
-
-    if (
-      photoData.mimeType &&
-      ![
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-      ].includes(
-        photoData.mimeType
-      )
-    ) {
-      throw new Error(
-        "Profile photo must be JPG, JPEG, PNG, or WEBP."
-      );
-    }
 
     profile.profilePhoto =
       photoData;
@@ -1385,16 +1618,6 @@ const setResume =
       resumeData,
       "Resume"
     );
-
-    if (
-      resumeData.mimeType &&
-      resumeData.mimeType !==
-        ALLOWED_RESUME_MIME_TYPE
-    ) {
-      throw new Error(
-        "Resume must be a PDF file."
-      );
-    }
 
     profile.resume =
       resumeData;
@@ -1567,107 +1790,80 @@ const sanitizeProfileForPublic =
         profileObject.visibility
       );
 
+    const publicProfile = {
+      _id: profileObject._id,
+      name: profileObject.name,
+      headline: profileObject.headline,
+      shortBio: profileObject.shortBio,
+
+      profilePhoto:
+        profileObject.profilePhoto &&
+        profileObject.profilePhoto.visible !== false &&
+        typeof profileObject.profilePhoto.url === "string"
+          ? {
+              url: profileObject.profilePhoto.url,
+            }
+          : null,
+
+      links:
+        Array.isArray(profileObject.links)
+          ? profileObject.links
+              .filter(
+                (link) =>
+                  link &&
+                  link.visible !== false
+              )
+              .sort(
+                (first, second) =>
+                  (
+                    Number.isInteger(first.displayOrder)
+                      ? first.displayOrder
+                      : 0
+                  ) -
+                  (
+                    Number.isInteger(second.displayOrder)
+                      ? second.displayOrder
+                      : 0
+                  )
+              )
+              .map(
+                (link) => ({
+                  _id: link._id,
+                  label: link.label,
+                  url: link.url,
+                  type: link.type,
+                  displayOrder: link.displayOrder,
+                })
+              )
+          : [],
+    };
+
     /*
-     * Remove internal MongoDB field.
+     * Contact fields are included only when
+     * their corresponding visibility setting is enabled.
      */
 
-    delete profileObject.__v;
-
-    /*
-     * Remove private contact data
-     * according to visibility.
-     */
-
-    if (
-      !visibility.email
-    ) {
-      delete profileObject.email;
+    if (visibility.email) {
+      publicProfile.email =
+        profileObject.email;
     }
 
-    if (
-      !visibility.phone
-    ) {
-      delete profileObject.phone;
+    if (visibility.phone) {
+      publicProfile.phone =
+        profileObject.phone;
     }
 
-    if (
-      !visibility.currentAddress
-    ) {
-      delete profileObject.currentAddress;
+    if (visibility.currentAddress) {
+      publicProfile.currentAddress =
+        profileObject.currentAddress;
     }
 
-    if (
-      !visibility.permanentAddress
-    ) {
-      delete profileObject.permanentAddress;
+    if (visibility.permanentAddress) {
+      publicProfile.permanentAddress =
+        profileObject.permanentAddress;
     }
 
-    /*
-     * Only visible professional links
-     * are public.
-     */
-
-    profileObject.links =
-      Array.isArray(
-        profileObject.links
-      )
-        ? profileObject.links
-            .filter(
-              (
-                link
-              ) =>
-                link.visible !==
-                false
-            )
-            .sort(
-              (
-                first,
-                second
-              ) =>
-                (
-                  first.displayOrder ||
-                  0
-                ) -
-                (
-                  second.displayOrder ||
-                  0
-                )
-            )
-            .map(
-              (
-                link
-              ) => ({
-                _id:
-                  link._id,
-                label:
-                  link.label,
-                url:
-                  link.url,
-                type:
-                  link.type,
-                displayOrder:
-                  link.displayOrder,
-              })
-            )
-        : [];
-
-    /*
-     * Visibility configuration is admin-only.
-     */
-
-    delete profileObject.visibility;
-
-    /*
-     * Resume metadata is not exposed
-     * directly through the public profile API.
-     *
-     * Public resume delivery will be handled
-     * through a dedicated controlled endpoint.
-     */
-
-    delete profileObject.resume;
-
-    return profileObject;
+    return publicProfile;
   };
 
 /*

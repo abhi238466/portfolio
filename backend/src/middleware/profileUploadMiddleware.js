@@ -1,3 +1,4 @@
+
 const multer = require("multer");
 
 /*
@@ -96,25 +97,153 @@ const resumeFileFilter = (
 
 /*
 |--------------------------------------------------------------------------
+| File Signature Validation
+|--------------------------------------------------------------------------
+*/
+
+const hasValidFileSignature = (
+  file
+) => {
+  if (
+    !file ||
+    !Buffer.isBuffer(file.buffer) ||
+    file.buffer.length === 0
+  ) {
+    return false;
+  }
+
+  const buffer = file.buffer;
+
+  switch (file.mimetype) {
+    case "image/jpeg":
+      return (
+        buffer.length >= 3 &&
+        buffer[0] === 0xff &&
+        buffer[1] === 0xd8 &&
+        buffer[2] === 0xff
+      );
+
+    case "image/png":
+      return (
+        buffer.length >= 8 &&
+        buffer.subarray(0, 8).equals(
+          Buffer.from([
+            0x89,
+            0x50,
+            0x4e,
+            0x47,
+            0x0d,
+            0x0a,
+            0x1a,
+            0x0a,
+          ])
+        )
+      );
+
+    case "image/webp":
+      return (
+        buffer.length >= 12 &&
+        buffer.toString(
+          "ascii",
+          0,
+          4
+        ) === "RIFF" &&
+        buffer.toString(
+          "ascii",
+          8,
+          12
+        ) === "WEBP"
+      );
+
+    case "application/pdf":
+      return (
+        buffer.length >= 5 &&
+        buffer.toString(
+          "ascii",
+          0,
+          5
+        ) === "%PDF-"
+      );
+
+    default:
+      return false;
+  }
+};
+
+/*
+|--------------------------------------------------------------------------
+| Validated Upload Middleware
+|--------------------------------------------------------------------------
+*/
+
+const createValidatedUpload = (
+  uploadMiddleware
+) => {
+  return (
+    req,
+    res,
+    next
+  ) => {
+    uploadMiddleware(
+      req,
+      res,
+      (error) => {
+        if (error) {
+          return next(error);
+        }
+
+        if (!req.file) {
+          return next();
+        }
+
+        if (
+          !hasValidFileSignature(
+            req.file
+          )
+        ) {
+          const validationError =
+            new Error(
+              "Uploaded file content does not match the allowed file type."
+            );
+
+          validationError.statusCode = 400;
+          validationError.code =
+            "INVALID_FILE_SIGNATURE";
+
+          return next(
+            validationError
+          );
+        }
+
+        next();
+      }
+    );
+  };
+};
+
+/*
+|--------------------------------------------------------------------------
 | Profile Photo Upload
 |--------------------------------------------------------------------------
 */
 
 const uploadProfilePhoto =
-  multer({
-    storage,
+  createValidatedUpload(
+    multer({
+      storage,
 
-    limits: {
-      fileSize:
-        MAX_PROFILE_PHOTO_SIZE,
+      limits: {
+        fileSize:
+          MAX_PROFILE_PHOTO_SIZE,
 
-      files: 1,
-    },
+        files: 1,
+      },
 
-    fileFilter:
-      profilePhotoFileFilter,
-  }).single(
-    "profilePhoto"
+      fileFilter:
+        profilePhotoFileFilter,
+    }).single(
+      "profilePhoto"
+    )
   );
 
 /*
@@ -124,20 +253,22 @@ const uploadProfilePhoto =
 */
 
 const uploadResume =
-  multer({
-    storage,
+  createValidatedUpload(
+    multer({
+      storage,
 
-    limits: {
-      fileSize:
-        MAX_RESUME_SIZE,
+      limits: {
+        fileSize:
+          MAX_RESUME_SIZE,
 
-      files: 1,
-    },
+        files: 1,
+      },
 
-    fileFilter:
-      resumeFileFilter,
-  }).single(
-    "resume"
+      fileFilter:
+        resumeFileFilter,
+    }).single(
+      "resume"
+    )
   );
 
 /*

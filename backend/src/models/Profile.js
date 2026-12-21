@@ -24,6 +24,44 @@ const profileLinkSchema = new mongoose.Schema(
       required: true,
       trim: true,
       maxlength: 500,
+      validate: {
+        validator: function (value) {
+          if (typeof value !== "string" || !value.trim()) {
+            return false;
+          }
+
+          const normalizedUrl = value.trim();
+
+          if (this.type === "email") {
+            if (/^mailto:/i.test(normalizedUrl)) {
+              const email = normalizedUrl
+                .slice(7)
+                .split("?")[0]
+                .trim();
+
+              return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+            }
+
+            if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedUrl)) {
+              return true;
+            }
+          }
+
+          try {
+            const parsedUrl = new URL(normalizedUrl);
+
+            return (
+              (parsedUrl.protocol === "http:" ||
+                parsedUrl.protocol === "https:") &&
+              !parsedUrl.username &&
+              !parsedUrl.password
+            );
+          } catch {
+            return false;
+          }
+        },
+        message: "Please provide a valid HTTP, HTTPS, or email link.",
+      },
     },
 
     type: {
@@ -47,6 +85,10 @@ const profileLinkSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       min: 0,
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Display order must be a non-negative integer.",
+      },
     },
   },
   {
@@ -72,23 +114,60 @@ const profilePhotoSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: "",
+      validate: {
+        validator: function (value) {
+          if (!value) {
+            return true;
+          }
+
+          try {
+            const parsedUrl = new URL(value);
+
+            return (
+              parsedUrl.protocol === "https:" &&
+              parsedUrl.hostname === "res.cloudinary.com" &&
+              !parsedUrl.username &&
+              !parsedUrl.password &&
+              parsedUrl.pathname.includes("/image/upload/")
+            );
+          } catch {
+            return false;
+          }
+        },
+        message: "Profile photo URL must be a secure Cloudinary image URL.",
+      },
     },
 
     publicId: {
       type: String,
       trim: true,
       default: "",
+      maxlength: 255,
+    },
+
+    resourceType: {
+      type: String,
+      enum: ["image"],
+      default: "image",
+    },
+
+    deliveryType: {
+      type: String,
+      enum: ["upload"],
+      default: "upload",
     },
 
     originalName: {
       type: String,
       trim: true,
       default: "",
+      maxlength: 255,
     },
 
     mimeType: {
       type: String,
       trim: true,
+      enum: ["", "image/jpeg", "image/png", "image/webp"],
       default: "",
     },
 
@@ -96,6 +175,10 @@ const profilePhotoSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       min: 0,
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Profile photo size must be a non-negative integer.",
+      },
     },
 
     visible: {
@@ -124,12 +207,35 @@ const resumeSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: "",
+      validate: {
+        validator: function (value) {
+          if (!value) {
+            return true;
+          }
+
+          try {
+            const parsedUrl = new URL(value);
+
+            return (
+              parsedUrl.protocol === "https:" &&
+              parsedUrl.hostname === "res.cloudinary.com" &&
+              !parsedUrl.username &&
+              !parsedUrl.password &&
+              parsedUrl.pathname.includes("/raw/authenticated/")
+            );
+          } catch {
+            return false;
+          }
+        },
+        message: "Resume URL must be a secure authenticated Cloudinary PDF URL.",
+      },
     },
 
     publicId: {
       type: String,
       trim: true,
       default: "",
+      maxlength: 255,
     },
 
     /*
@@ -146,7 +252,7 @@ const resumeSchema = new mongoose.Schema(
 
     resourceType: {
       type: String,
-      trim: true,
+      enum: ["raw"],
       default: "raw",
     },
 
@@ -163,7 +269,7 @@ const resumeSchema = new mongoose.Schema(
 
     deliveryType: {
       type: String,
-      trim: true,
+      enum: ["authenticated"],
       default: "authenticated",
     },
 
@@ -181,17 +287,25 @@ const resumeSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: "",
+      maxlength: 20,
+      lowercase: true,
+      validate: {
+        validator: (value) => !value || value === "pdf",
+        message: "Resume format must be PDF.",
+      },
     },
 
     originalName: {
       type: String,
       trim: true,
       default: "",
+      maxlength: 255,
     },
 
     mimeType: {
       type: String,
       trim: true,
+      enum: ["application/pdf"],
       default: "application/pdf",
     },
 
@@ -199,6 +313,10 @@ const resumeSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       min: 0,
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Resume size must be a non-negative integer.",
+      },
     },
 
     visible: {
@@ -305,6 +423,11 @@ const profileSchema = new mongoose.Schema(
       lowercase: true,
       default: "",
       maxlength: 254,
+      validate: {
+        validator: (value) =>
+          !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+        message: "Please provide a valid email address.",
+      },
     },
 
     phone: {

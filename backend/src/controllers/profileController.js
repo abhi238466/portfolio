@@ -9,6 +9,64 @@ const {
   deleteResume,
 } = require("../services/cloudinaryService");
 
+const streamResume = async (
+  profile,
+  res,
+  cacheControl,
+  errorMessage,
+  errorCode,
+  logMessage
+) => {
+  const signedUrl = generateSignedResumeUrl(
+    profile.resume.publicId
+  );
+
+  const response = await axios.get(signedUrl, {
+    responseType: "stream",
+    timeout: 30000,
+  });
+
+  res.setHeader(
+    "Content-Type",
+    profile.resume.mimeType || "application/pdf"
+  );
+
+  res.setHeader(
+    "Content-Disposition",
+    'inline; filename="resume.pdf"'
+  );
+
+  res.setHeader(
+    "Cache-Control",
+    cacheControl
+  );
+
+  response.data.on("error", (streamError) => {
+    console.error(
+      `${logMessage} stream error:`,
+      streamError
+    );
+
+    if (!res.headersSent) {
+      res.removeHeader("Content-Disposition");
+      res.setHeader(
+        "Content-Type",
+        "application/json"
+      );
+
+      return res.status(502).json({
+        success: false,
+        message: errorMessage,
+        code: errorCode,
+      });
+    }
+
+    res.destroy(streamError);
+  });
+
+  return response.data.pipe(res);
+};
+
 /*
 |--------------------------------------------------------------------------
 | ADMIN PROFILE CONTROLLER
@@ -738,7 +796,7 @@ const updateProfileVisibility =
       return res.status(200).json({
         success: true,
         message:
-          "👁️ Profile visibility settings updated successfully.",
+          "👁️ Contact visibility settings updated successfully. Public portfolio visibility has been updated.",
         profile,
       });
     } catch (error) {
@@ -788,6 +846,7 @@ const updateProfileVisibility =
 const setProfilePhoto =
   async (req, res) => {
     let uploadedPhoto = null;
+    let oldPhotoCleanupPending = false;
 
     try {
       if (!req.file) {
@@ -855,6 +914,8 @@ const setProfilePhoto =
               .publicId
           );
         } catch (deleteError) {
+          oldPhotoCleanupPending = true;
+
           console.error(
             "Old Cloudinary profile photo deletion error:",
             deleteError
@@ -865,8 +926,13 @@ const setProfilePhoto =
       return res.status(200).json({
         success: true,
         message:
-          "🖼️ Profile photo uploaded and updated successfully.",
+          oldPhotoCleanupPending
+            ? "🖼️ Profile photo updated successfully. Previous cloud photo cleanup is pending."
+            : "🖼️ Profile photo uploaded and updated successfully.",
         profile,
+        code: oldPhotoCleanupPending
+          ? "PROFILE_PHOTO_CLOUDINARY_CLEANUP_PENDING"
+          : undefined,
       });
     } catch (error) {
       console.error(
@@ -1019,6 +1085,7 @@ const removeProfilePhoto =
 const uploadProfileResume =
   async (req, res) => {
     let uploadedResume = null;
+    let oldResumeCleanupPending = false;
 
     try {
       if (!req.file) {
@@ -1103,6 +1170,8 @@ const uploadProfileResume =
             existingProfile.resume.resourceType || "raw"
           );
         } catch (deleteError) {
+          oldResumeCleanupPending = true;
+
           console.error(
             "Old Cloudinary resume deletion error:",
             deleteError
@@ -1113,8 +1182,13 @@ const uploadProfileResume =
       return res.status(200).json({
         success: true,
         message:
-          "📄 Resume uploaded and updated successfully.",
+          oldResumeCleanupPending
+            ? "📄 Resume updated successfully. Previous cloud resume cleanup is pending."
+            : "📄 Resume uploaded and updated successfully.",
         profile,
+        code: oldResumeCleanupPending
+          ? "PROFILE_RESUME_CLOUDINARY_CLEANUP_PENDING"
+          : undefined,
       });
     } catch (error) {
       console.error(
@@ -1408,27 +1482,14 @@ const getAdminResume =
         });
       }
 
-      const signedUrl = generateSignedResumeUrl(
-        profile.resume.publicId
+      return await streamResume(
+        profile,
+        res,
+        "private, no-store",
+        "❌ Failed to open resume.",
+        "PROFILE_RESUME_FETCH_FAILED",
+        "Get admin resume"
       );
-
-      const response = await axios.get(signedUrl, {
-        responseType: "stream",
-      });
-
-      res.setHeader(
-        "Content-Type",
-        profile.resume.mimeType || "application/pdf"
-      );
-
-      res.setHeader(
-        "Content-Disposition",
-        'inline; filename="resume.pdf"'
-      );
-
-      res.setHeader("Cache-Control", "private, no-store");
-
-      return response.data.pipe(res);
     } catch (error) {
       console.error(
         "Get admin resume error:",
@@ -1500,27 +1561,14 @@ const getPublicResume =
         });
       }
 
-      const signedUrl = generateSignedResumeUrl(
-        profile.resume.publicId
+      return await streamResume(
+        profile,
+        res,
+        "private, no-store",
+        "❌ Failed to open public resume.",
+        "PUBLIC_RESUME_FETCH_FAILED",
+        "Get public resume"
       );
-
-      const response = await axios.get(signedUrl, {
-        responseType: "stream",
-      });
-
-      res.setHeader(
-        "Content-Type",
-        profile.resume.mimeType || "application/pdf"
-      );
-
-      res.setHeader(
-        "Content-Disposition",
-        'inline; filename="resume.pdf"'
-      );
-
-      res.setHeader("Cache-Control", "public, max-age=300");
-
-      return response.data.pipe(res);
     } catch (error) {
       console.error(
         "Get public resume error:",
@@ -1571,8 +1619,8 @@ const setProfileActiveStatus =
         success: true,
         message:
           req.body.isActive
-            ? "🟢 Profile has been activated."
-            : "🔒 Profile has been deactivated.",
+            ? "🟢 Profile has been activated and is now available on the public portfolio."
+            : "🔒 Profile has been deactivated and is now hidden from the public portfolio.",
         profile,
       });
     } catch (error) {
@@ -1630,66 +1678,77 @@ const deleteProfile =
         });
       }
 
-      /*
-       * Delete profile photo from Cloudinary.
-       */
+      const result =
+        await profileService.deleteProfile();
+
+      const cleanupOperations = [];
 
       if (
         existingProfile.profilePhoto
           ?.publicId
       ) {
-        try {
-          await deleteProfilePhoto(
+        cleanupOperations.push({
+          asset: "profile photo",
+          operation: deleteProfilePhoto(
             existingProfile.profilePhoto
               .publicId
-          );
-        } catch (deleteError) {
-          console.error(
-            "Cloudinary profile photo deletion error:",
-            deleteError
-          );
-
-          return res.status(500).json({
-            success: false,
-            message:
-              "❌ Profile could not be deleted because its cloud photo could not be cleaned up. Please try again.",
-            code:
-              "PROFILE_CLOUDINARY_DELETE_FAILED",
-          });
-        }
+          ),
+        });
       }
-
-      /*
-       * Delete resume from Cloudinary.
-       */
 
       if (
         existingProfile.resume
           ?.publicId
       ) {
-        try {
-          await deleteResume(
+        cleanupOperations.push({
+          asset: "resume",
+          operation: deleteResume(
             existingProfile.resume.publicId,
             existingProfile.resume.resourceType || "raw"
-          );
-        } catch (deleteError) {
-          console.error(
-            "Cloudinary resume deletion error:",
-            deleteError
-          );
-
-          return res.status(500).json({
-            success: false,
-            message:
-              "❌ Profile could not be deleted because its cloud resume could not be cleaned up. Please try again.",
-            code:
-              "PROFILE_RESUME_CLOUDINARY_DELETE_FAILED",
-          });
-        }
+          ),
+        });
       }
 
-      const result =
-        await profileService.deleteProfile();
+      const cleanupResults =
+        await Promise.allSettled(
+          cleanupOperations.map(
+            (item) => item.operation
+          )
+        );
+
+      const failedCleanupAssets = [];
+
+      cleanupResults.forEach(
+        (cleanupResult, index) => {
+          if (
+            cleanupResult.status ===
+            "rejected"
+          ) {
+            failedCleanupAssets.push(
+              cleanupOperations[index].asset
+            );
+
+            console.error(
+              `Cloudinary ${cleanupOperations[index].asset} deletion error:`,
+              cleanupResult.reason
+            );
+          }
+        }
+      );
+
+      if (failedCleanupAssets.length > 0) {
+        return res.status(200).json({
+          success: true,
+          message:
+            "🗑️ Profile deleted successfully, but one or more cloud assets could not be removed. Manual cloud storage cleanup is required.",
+          profileId:
+            result.profileId,
+          code:
+            "PROFILE_CLOUDINARY_CLEANUP_PENDING",
+          cleanupPending:
+            failedCleanupAssets,
+        });
+      }
 
       return res.status(200).json({
         success: true,

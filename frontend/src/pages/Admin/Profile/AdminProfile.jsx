@@ -44,8 +44,8 @@ import "./AdminProfile.css";
 | - Manage public visibility preferences
 |
 | Important:
-| - Actual persistence will be connected to the backend API later.
-| - Profile photos will eventually be uploaded to persistent cloud storage.
+| - Profile data and visibility are persisted through protected backend APIs.
+| - Profile photos and resumes are stored through backend cloud-storage services.
 | - Personal portfolio content is NOT hardcoded.
 |
 */
@@ -406,8 +406,6 @@ function AdminProfile() {
           return;
         }
 
-        setIsProfileLoaded(true);
-
         setStatus({
           type: "error",
           message:
@@ -586,6 +584,8 @@ useEffect(() => {
 
     const previewUrl =
       URL.createObjectURL(file);
+
+    event.target.value = "";
 
     setProfilePhoto(file);
     setProfilePhotoPreview(
@@ -1501,6 +1501,10 @@ useEffect(() => {
           null
         );
 
+        if (profilePhotoInputRef.current) {
+          profilePhotoInputRef.current.value = "";
+        }
+
         setHasPersistedProfilePhoto(
           true
         );
@@ -1903,8 +1907,11 @@ useEffect(() => {
         new URL(value);
 
       return (
-        url.protocol === "http:" ||
-        url.protocol === "https:"
+        (url.protocol === "http:" ||
+          url.protocol === "https:") &&
+        Boolean(url.hostname) &&
+        !url.username &&
+        !url.password
       );
     } catch {
       return false;
@@ -2331,6 +2338,7 @@ useEffect(() => {
                     onChange={
                       handleProfilePhotoChange
                     }
+                    disabled={isSaving}
                   />
 
                 </div>
@@ -2493,18 +2501,6 @@ useEffect(() => {
 
                 </div>
 
-                <VisibilityToggle
-                  label="Show email publicly"
-                  checked={
-                    visibility.email
-                  }
-                  onChange={() =>
-                    handleVisibilityChange(
-                      "email"
-                    )
-                  }
-                />
-
               </div>
 
               <div className="admin-profile-field">
@@ -2536,18 +2532,6 @@ useEffect(() => {
 
                 </div>
 
-                <VisibilityToggle
-                  label="Show phone publicly"
-                  checked={
-                    visibility.phone
-                  }
-                  onChange={() =>
-                    handleVisibilityChange(
-                      "phone"
-                    )
-                  }
-                />
-
               </div>
 
               <div className="admin-profile-field">
@@ -2578,18 +2562,6 @@ useEffect(() => {
 
                 </div>
 
-                <VisibilityToggle
-                  label="Show current address publicly"
-                  checked={
-                    visibility.currentAddress
-                  }
-                  onChange={() =>
-                    handleVisibilityChange(
-                      "currentAddress"
-                    )
-                  }
-                />
-
               </div>
 
               <div className="admin-profile-field">
@@ -2619,18 +2591,6 @@ useEffect(() => {
                   />
 
                 </div>
-
-                <VisibilityToggle
-                  label="Show permanent address publicly"
-                  checked={
-                    visibility.permanentAddress
-                  }
-                  onChange={() =>
-                    handleVisibilityChange(
-                      "permanentAddress"
-                    )
-                  }
-                />
 
               </div>
 

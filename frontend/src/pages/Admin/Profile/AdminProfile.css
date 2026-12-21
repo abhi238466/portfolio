@@ -2270,6 +2270,8 @@ html.dark .admin-profile-toast-close:hover {
   .admin-profile-page *::before,
   .admin-profile-page *::after {
     scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
   }
 
   .admin-profile-page
