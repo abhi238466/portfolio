@@ -284,7 +284,7 @@ const loginAdmin = async (req, res) => {
           },
         ],
         {
-          new: true,
+          returnDocument: "after",
         }
       );
 
@@ -353,7 +353,7 @@ const loginAdmin = async (req, res) => {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
       }
     );
 
@@ -1053,7 +1053,7 @@ const resetAdminPassword = async (
         },
       },
       {
-        new: true,
+        returnDocument: "after",
       }
     );
 
