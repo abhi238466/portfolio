@@ -163,13 +163,11 @@ const API_BASE_URL =
 
 const publicNavigationItems = [
   { id: "home", label: "Home", href: "#home" },
-  { id: "about", label: "About", href: "#about" },
   { id: "skills", label: "Skills", href: "#skills" },
   { id: "projects", label: "Projects", href: "#projects" },
   { id: "experience", label: "Experience", href: "#experience" },
   { id: "education", label: "Education", href: "#education" },
   { id: "certifications", label: "Certifications", href: "#certifications" },
-  { id: "contact", label: "Contact", href: "#contact" },
 ];
 
 /* =========================================================
@@ -207,6 +205,7 @@ function PublicPortfolio() {
     experiences: [],
     education: [],
     certifications: [],
+    dynamicSections: [],
     socialLinks: {},
   });
 
@@ -228,6 +227,7 @@ function PublicPortfolio() {
           "/api/experience",
           "/api/education",
           "/api/certifications",
+          "/api/dynamic-sections",
         ];
 
         const responses = await Promise.all(
@@ -249,6 +249,7 @@ function PublicPortfolio() {
           experienceData,
           educationData,
           certificationsData,
+          dynamicSectionsData,
         ] = await Promise.all(
           responses.map((response) =>
             response.json()
@@ -297,6 +298,20 @@ function PublicPortfolio() {
             certifications:
               certificationsData?.certifications || [],
 
+            dynamicSections: (() => {
+              const sections =
+                dynamicSectionsData?.sections ||
+                dynamicSectionsData?.data?.sections ||
+                dynamicSectionsData?.dynamicSections ||
+                dynamicSectionsData?.data?.dynamicSections ||
+                dynamicSectionsData?.data ||
+                dynamicSectionsData;
+
+              return Array.isArray(sections)
+                ? sections
+                : [];
+            })(),
+
             socialLinks,
           });
         }
@@ -344,13 +359,39 @@ function PublicPortfolio() {
     experiences,
     education,
     certifications,
+    dynamicSections,
     socialLinks,
   } = portfolioData;
+
+  const hasVisibleDynamicSections =
+    dynamicSections.some((section) =>
+      section &&
+      section.isActive !== false &&
+      section.isVisible !== false &&
+      section.visible !== false &&
+      section.isPublished !== false &&
+      section.published !== false
+    );
+
+  /*
+   * Dynamic CMS content is intentionally represented by ONE
+   * navigation destination. Individual admin-created section
+   * names (Courses, Achievements, Awards, etc.) will be grouped
+   * inside the Dynamic area by PublicHome, not added as separate
+   * navbar links. About remains the final navigation destination.
+   */
+  const navigationItems = [
+    ...publicNavigationItems,
+    ...(hasVisibleDynamicSections
+      ? [{ id: "dynamic", label: "Dynamic", href: "#dynamic" }]
+      : []),
+    { id: "about", label: "About", href: "#about" },
+  ];
 
   return (
   <div className="app-shell">
     <Navbar
-      navigationItems={publicNavigationItems}
+      navigationItems={navigationItems}
     />
 
     <main className="app-page-transition">
@@ -361,6 +402,7 @@ function PublicPortfolio() {
   experiences={experiences}
   education={education}
   certifications={certifications}
+  dynamicSections={dynamicSections}
   socialLinks={socialLinks}
   publicResumeUrl={`${API_BASE_URL.replace(/\/$/, "")}/api/profile/resume`}
 />

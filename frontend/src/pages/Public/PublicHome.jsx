@@ -321,7 +321,7 @@ function DetailRow({ label, value }) {
   return (
     <div className="public-detail-row">
       <span>{label}</span>
-      <strong>{formatted}</strong>
+      <strong className="public-readable-copy public-dynamic-field-value">{formatted}</strong>
     </div>
   );
 }
@@ -416,7 +416,7 @@ function DetailsModal({ detail, onClose }) {
               <DetailRow label="Role" value={item?.role} />
               <DetailRow label="Technologies" value={item?.technologies} />
               <DetailRow label="Category" value={item?.category || item?.projectType} />
-              <div className="public-detail-description">
+              <div className="public-detail-description public-readable-copy">
                 {item?.fullDescription || item?.description || item?.shortDescription}
               </div>
               {item?.features && (
@@ -434,7 +434,8 @@ function DetailsModal({ detail, onClose }) {
               <DetailRow label="Work mode" value={item?.workMode} />
               <DetailRow label="Technologies" value={item?.technologies} />
               <DetailRow label="Skills" value={item?.skills} />
-              <div className="public-detail-description">
+              <ExperienceTimelineView item={item} entries={getTimelineEntries(item)} />
+              <div className="public-detail-description public-readable-copy">
                 {item?.description}
               </div>
             </>
@@ -448,7 +449,7 @@ function DetailsModal({ detail, onClose }) {
               <DetailRow label="Duration" value={dateRange(item?.startDate, item?.endDate, item?.currentlyStudying)} />
               <DetailRow label="Grade" value={item?.grade} />
               <DetailRow label="CGPA" value={item?.cgpa} />
-              <div className="public-detail-description">
+              <div className="public-detail-description public-readable-copy">
                 {item?.description}
               </div>
             </>
@@ -461,7 +462,7 @@ function DetailsModal({ detail, onClose }) {
               <DetailRow label="Credential ID" value={item?.credentialId} />
               <DetailRow label="Technologies" value={item?.technologies} />
               <DetailRow label="Skills" value={item?.skills} />
-              <div className="public-detail-description">
+              <div className="public-detail-description public-readable-copy">
                 {item?.description}
               </div>
               {item?.credentialUrl && (
@@ -557,6 +558,31 @@ const dateRange = (
 };
 
 /* =========================================================
+   EXPERIENCE TIMELINE HELPERS
+   Uses only timeline entries supplied by the public API.
+========================================================= */
+
+const getTimelineEntries = (item) => {
+  const timeline = item?.timeline;
+
+  // A timeline settings object is configuration, not a milestone.
+  // Only explicit item arrays are used; otherwise the experience timeline
+  // is generated from the record's own startDate/endDate.
+  const rawEntries = Array.isArray(timeline)
+    ? timeline
+    : timeline?.items || timeline?.entries || timeline?.milestones || [];
+  const entries = Array.isArray(rawEntries) ? rawEntries : [];
+
+  return entries
+    .filter(visibleItem)
+    .sort(
+      (a, b) =>
+        toNumber(a?.displayOrder) -
+        toNumber(b?.displayOrder)
+    );
+};
+
+/* =========================================================
    SECTION HEADING
 ========================================================= */
 
@@ -585,58 +611,406 @@ function SectionHeading({
 ========================================================= */
 
 const getDynamicValue = (item, field) => {
-  const values = item?.values || item?.fieldValues || {};
-  return values?.[field?.key] ?? item?.[field?.key] ?? "";
+  const key = field?.key;
+  if (!key) return "";
+
+  const rawValues = item?.values ?? item?.fieldValues ?? {};
+  const values = Array.isArray(rawValues)
+    ? rawValues.reduce((result, entry) => {
+        if (entry?.fieldKey) result[entry.fieldKey] = entry.value;
+        return result;
+      }, {})
+    : rawValues && typeof rawValues === "object"
+      ? rawValues
+      : {};
+
+  if (values[key] !== undefined && values[key] !== null) return values[key];
+
+  const type = String(field?.type || "").toLowerCase();
+  if (["single-link", "url", "link"].includes(type)) {
+    return item?.links?.find((entry) => entry?.fieldKey === key) || item?.[key] || "";
+  }
+  if (type === "multiple-links") {
+    return asArray(item?.links).filter((entry) => entry?.fieldKey === key);
+  }
+  if (["single-image", "single-file", "single-document"].includes(type)) {
+    return item?.media?.find((entry) => entry?.fieldKey === key) || item?.[key] || "";
+  }
+  if (["multiple-images", "multiple-files", "multiple-documents"].includes(type)) {
+    return asArray(item?.media).filter((entry) => entry?.fieldKey === key);
+  }
+  return item?.[key] ?? "";
 };
 
-const displayDynamicValue = (value) => {
+const getDynamicOptionLabel = (field, rawValue) => {
+  const value = String(rawValue ?? "");
+  const option = asArray(field?.options).find(
+    (entry) => String(entry?.value ?? entry) === value
+  );
+  return option?.label || (typeof option === "string" ? option : "") || value;
+};
+
+const displayDynamicValue = (value, field) => {
   if (value === null || value === undefined || value === "") return null;
-  if (Array.isArray(value)) return value.map((entry) =>
-    typeof entry === "object" ? entry?.label || entry?.name || entry?.value || "" : entry
-  ).filter(Boolean).join(", ");
-  if (typeof value === "object") return value?.label || value?.name || value?.value || "";
+
+  const type = String(field?.type || "").toLowerCase();
+  if (type === "checkbox") {
+    if (!asArray(field?.options).length) return value ? "Yes" : "No";
+    const selected = Array.isArray(value) ? value : [value];
+    return selected
+      .filter((entry) => entry !== null && entry !== undefined && entry !== "")
+      .map((entry) => getDynamicOptionLabel(field, entry))
+      .filter(Boolean)
+      .join(", ");
+  }
+
+  if (type === "select") {
+    const selected = Array.isArray(value) ? value : [value];
+    return selected
+      .map((entry) => getDynamicOptionLabel(field, entry))
+      .filter(Boolean)
+      .join(", ");
+  }
+
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value)) {
+    return value.map((entry) =>
+      typeof entry === "object"
+        ? entry?.label || entry?.name || entry?.value || entry?.title || ""
+        : entry
+    ).filter(Boolean).join(", ");
+  }
+  if (typeof value === "object") {
+    return value?.label || value?.name || value?.value || value?.title || "";
+  }
   return String(value);
+};
+
+const getDynamicFieldMedia = (value, field) => {
+  const entries = Array.isArray(value) ? value : value ? [value] : [];
+  return entries.map((entry) => {
+    if (typeof entry === "string") {
+      return { url: entry, name: field?.label || "Media" };
+    }
+    return entry;
+  }).filter((entry) => Boolean(getDocumentUrl(entry)));
 };
 
 function DynamicField({ field, item }) {
   const value = getDynamicValue(item, field);
   const type = String(field?.type || "text").toLowerCase();
+  const label = field?.label || field?.key || "Detail";
 
-  if (["image", "file", "document", "media"].includes(type)) {
-    const files = asArray(value).length ? asArray(value) : value ? [value] : [];
-    const usable = files.filter((file) => getDocumentUrl(file) || typeof file === "string");
-    if (!usable.length) return null;
+  if (["single-image", "multiple-images", "image", "file", "document", "media", "single-file", "multiple-files", "single-document", "multiple-documents"].includes(type)) {
+    const media = getDynamicFieldMedia(value, field);
+    if (!media.length) return null;
     return (
       <div className="public-dynamic-field public-dynamic-field-media">
-        <span>{field?.label || "Media"}</span>
-        <MediaPreview
-          items={usable.map((file) => typeof file === "string" ? { url: file, name: field?.label } : file)}
-          className="public-dynamic-media"
-        />
+        <span>{label}</span>
+        <MediaPreview items={media} className="public-dynamic-media" />
       </div>
     );
   }
 
-  if (type === "url" || type === "link") {
-    const url = typeof value === "string" ? value : value?.url;
-    if (!url) return null;
+  if (["single-link", "multiple-links", "url", "link"].includes(type)) {
+    const entries = (Array.isArray(value) ? value : value ? [value] : [])
+      .map((entry) => typeof entry === "string" ? { url: entry } : entry)
+      .filter((entry) => entry?.url || entry?.href);
+    if (!entries.length) return null;
     return (
-      <div className="public-dynamic-field">
-        <span>{field?.label || "Link"}</span>
-        <a href={url} target="_blank" rel="noopener noreferrer">
-          {value?.label || url} <ExternalLink size={14} />
-        </a>
+      <div className="public-dynamic-field public-dynamic-field-links">
+        <span>{label}</span>
+        <div className="public-dynamic-field-link-list">
+          {entries.map((entry, index) => {
+            const href = entry?.url || entry?.href;
+            return (
+              <a key={entry?._id || entry?.id || `${href}-${index}`} href={href} target="_blank" rel="noopener noreferrer">
+                {entry?.label || entry?.title || href} <ExternalLink size={14} />
+              </a>
+            );
+          })}
+        </div>
       </div>
     );
   }
 
-  const formatted = displayDynamicValue(value);
-  if (!formatted) return null;
+  const formatted = type === "date"
+    ? formatTimelineDate(value)
+    : displayDynamicValue(value, field);
+  if (formatted === null || formatted === "") return null;
   return (
     <div className="public-dynamic-field">
-      <span>{field?.label || field?.key}</span>
-      <strong>{formatted}</strong>
+      <span>{label}</span>
+      <strong className="public-readable-copy">{formatted}</strong>
     </div>
+  );
+}
+
+const parseLocalCalendarDate = (value) => {
+  if (!value) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : new Date(value.getFullYear(), value.getMonth(), value.getDate());
+  const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) {
+    const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    return date.getFullYear() === Number(match[1]) && date.getMonth() === Number(match[2]) - 1 && date.getDate() === Number(match[3]) ? date : null;
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+};
+
+const formatTimelineDate = (value) => {
+  const date = parseLocalCalendarDate(value);
+  return date ? date.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) : "";
+};
+
+const getDynamicTimelineModel = (timeline) => {
+  if (!timeline || typeof timeline !== "object" || timeline.enabled !== true) return null;
+
+  const status = ["not-started", "in-progress", "completed", "discontinued", "present"].includes(timeline.status)
+    ? timeline.status
+    : timeline.isOngoing ? "present" : timeline.endDate ? "completed" : "not-started";
+  const active = ["in-progress", "present"].includes(status);
+  const terminal = ["completed", "discontinued"].includes(status);
+  const start = parseLocalCalendarDate(timeline.startDate);
+  const end = active ? new Date() : parseLocalCalendarDate(timeline.endDate);
+
+  if (!start || (status !== "not-started" && !end)) return { invalid: true, status };
+  if (status === "not-started") {
+    return {
+      status, statusLabel: "Not Started", duration: "Not started",
+      startLabel: timeline.startLabel || "Planned",
+      startDate: formatTimelineDate(start), milestones: [],
+      progress: timeline.progressPercentage, description: timeline.description,
+    };
+  }
+  if (end < start) return { invalid: true, status };
+
+  let totalMonths = (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth();
+  if (end.getDate() < start.getDate()) totalMonths -= 1;
+  totalMonths = Math.max(0, totalMonths);
+
+  const years = Math.floor(totalMonths / 12);
+  const remainingMonths = totalMonths % 12;
+  const milestones = [];
+  const monthName = (date) => date.toLocaleDateString("en-US", { month: "short" });
+
+  // Use real calendar labels. Short timelines are month-based; longer ones
+  // use actual years rather than relative "Year 1 / Year 2" labels.
+  if (totalMonths < 12) {
+    for (let offset = 1; offset <= totalMonths; offset += 1) {
+      const date = new Date(start.getFullYear(), start.getMonth() + offset, 1);
+      milestones.push({
+        label: monthName(date),
+        date: String(date.getFullYear()),
+        current: active && offset === totalMonths,
+        terminal: terminal && offset === totalMonths,
+      });
+    }
+    if (totalMonths === 0) {
+      milestones.push({
+        label: active ? "Present" : (timeline.endLabel || "Completed"),
+        date: String(end.getFullYear()),
+        current: active,
+        terminal,
+      });
+    }
+  } else {
+    for (let offset = 1; offset <= years; offset += 1) {
+      const date = new Date(start.getFullYear() + offset, start.getMonth(), 1);
+      milestones.push({
+        label: String(date.getFullYear()),
+        date: active && offset === years
+          ? "Present"
+          : terminal && offset === years
+            ? (timeline.endLabel || (status === "discontinued" ? "Discontinued" : "Completed"))
+            : "",
+        current: active && offset === years && remainingMonths === 0,
+        terminal: terminal && offset === years && remainingMonths === 0,
+      });
+    }
+
+    // Preserve the remainder in a compact month milestone instead of
+    // creating a tall vertical list or repeating the same calendar year.
+    if (remainingMonths > 0) {
+      const remainderDate = new Date(start.getFullYear() + years, start.getMonth() + remainingMonths, 1);
+      milestones.push({
+        label: `${remainingMonths} ${remainingMonths === 1 ? "month" : "months"}`,
+        date: String(remainderDate.getFullYear()),
+        current: active,
+        terminal,
+      });
+    }
+  }
+
+  const duration = years
+    ? `${years} ${years === 1 ? "year" : "years"}${remainingMonths ? ` ${remainingMonths} ${remainingMonths === 1 ? "month" : "months"}` : ""}`
+    : totalMonths ? `${totalMonths} ${totalMonths === 1 ? "month" : "months"}` : "Less than 1 month";
+
+  return {
+    status,
+    statusLabel: ({ "in-progress": "In Progress", completed: "Completed", discontinued: "Discontinued", present: "Present" })[status] || status,
+    duration,
+    usesCalendarYears: totalMonths >= 12,
+    startLabel: timeline.startLabel || "Started",
+    startDate: formatTimelineDate(start),
+    milestones,
+    progress: timeline.progressPercentage,
+    description: timeline.description,
+  };
+};
+
+function DynamicTimelineView({ timeline }) {
+  const model = getDynamicTimelineModel(timeline);
+  if (!model) return null;
+  if (model.invalid) {
+    return <div className="public-dynamic-timeline public-dynamic-timeline-invalid">Timeline details are incomplete. Please check the dates in Admin.</div>;
+  }
+
+  const progress = model.progress === "" || model.progress === null || model.progress === undefined ? null : Number(model.progress);
+  const hasProgress = Number.isFinite(progress) && progress >= 0 && progress <= 100;
+  const startDate = parseLocalCalendarDate(timeline?.startDate);
+  const milestones = [
+    {
+      label: startDate && model.duration !== "Not started"
+        ? (model.usesCalendarYears ? String(startDate.getFullYear()) : startDate.toLocaleDateString("en-US", { month: "short" }))
+        : model.startLabel,
+      date: startDate && model.duration !== "Not started" ? String(startDate.getFullYear()) : model.startDate,
+      start: true,
+    },
+    ...model.milestones,
+  ];
+
+  return (
+    <section className={`public-dynamic-timeline public-dynamic-timeline--${model.status}`} aria-label="Item timeline">
+      <div className="public-dynamic-timeline-top">
+        <div className="public-dynamic-timeline-heading">
+          <strong>Timeline</strong>
+          <span>{model.duration}</span>
+        </div>
+        <span className={`public-dynamic-timeline-status public-dynamic-timeline-status--${model.status}`}>
+          <i aria-hidden="true" />{model.statusLabel}
+        </span>
+      </div>
+      {hasProgress && (
+        <div className="public-dynamic-timeline-progress-wrap">
+          <div><span>Progress</span><strong>{progress}%</strong></div>
+          <div className="public-dynamic-timeline-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+            <span style={{ width: `${progress}%` }} />
+          </div>
+        </div>
+      )}
+      {model.description && <p className="public-readable-copy">{model.description}</p>}
+      <div className="public-dynamic-timeline-scroll" role="region" aria-label="Timeline milestones" tabIndex={0}>
+        <ol className="public-dynamic-timeline-track">
+          {milestones.map((milestone, index) => (
+            <li className={`public-dynamic-timeline-step${milestone.current ? " is-current" : ""}${milestone.start ? " is-start" : ""}${milestone.terminal ? " is-terminal" : ""}`} key={`${milestone.label}-${milestone.date}-${index}`}>
+              <span className="public-dynamic-timeline-dot" />
+              <div><strong>{milestone.label}</strong>{milestone.date && <span>{milestone.date}</span>}</div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+function ExperienceTimelineView({ item, entries = [] }) {
+  const start = parseLocalCalendarDate(item?.startDate);
+  const end = item?.currentlyWorking ? new Date() : parseLocalCalendarDate(item?.endDate);
+
+  const experienceMonths = start && end && end >= start
+    ? Math.max(0, (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth())
+    : null;
+  const useMonthLabels = experienceMonths !== null && experienceMonths < 12;
+
+  const explicitMilestones = entries
+    .map((entry, index) => {
+      const date = parseLocalCalendarDate(entry?.startDate || entry?.date || entry?.endDate);
+      const year = date ? date.getFullYear() : Number(entry?.year);
+      if (!date && !Number.isFinite(year)) return null;
+      return {
+        label: date
+          ? useMonthLabels ? date.toLocaleDateString("en-US", { month: "short" }) : String(year)
+          : String(year),
+        date: entry?.isCurrent === true || entry?.status === "present" ? "Present" : "",
+        description: entry?.description || "",
+        current: entry?.isCurrent === true || ["present", "in-progress"].includes(entry?.status),
+        sortValue: date ? date.getTime() : year * 366 * 86400000,
+        id: entry?._id || entry?.id || `${year}-${index}`,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.sortValue - b.sortValue);
+
+  let milestones = explicitMilestones;
+  if (!milestones.length && start && end && end >= start) {
+    const totalMonths = Math.max(
+      0,
+      (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth()
+    );
+
+    if (totalMonths < 12) {
+      milestones = Array.from({ length: totalMonths + 1 }, (_, index) => {
+        const date = new Date(start.getFullYear(), start.getMonth() + index, 1);
+        const isLast = index === totalMonths;
+        return {
+          id: `month-${date.getFullYear()}-${date.getMonth()}`,
+          label: date.toLocaleDateString("en-US", { month: "short" }),
+          date: String(date.getFullYear()),
+          current: Boolean(item?.currentlyWorking) && isLast,
+        };
+      });
+    } else {
+      const firstYear = start.getFullYear();
+      const lastYear = end.getFullYear();
+      milestones = Array.from({ length: Math.min(lastYear - firstYear + 1, 60) }, (_, index) => {
+        const year = firstYear + index;
+        const isLast = year === lastYear;
+        return {
+          id: `year-${year}`,
+          label: String(year),
+          date: Boolean(item?.currentlyWorking) && isLast ? "Present" : "",
+          current: Boolean(item?.currentlyWorking) && isLast,
+        };
+      });
+    }
+  }
+
+  // Remove duplicate calendar labels and keep the first occurrence.
+  const seen = new Set();
+  milestones = milestones.filter((milestone) => {
+    const key = String(milestone.label || "").trim().toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  if (!milestones.length) return null;
+
+  return (
+    <section className="public-experience-timeline" aria-label="Experience timeline">
+      <div className="public-experience-timeline-heading">
+        <span>EXPERIENCE TIMELINE</span>
+        <span>{dateRange(item?.startDate, item?.endDate, item?.currentlyWorking)}</span>
+      </div>
+      <div className="public-experience-timeline-scroll" role="region" aria-label="Experience milestones" tabIndex={0}>
+        <ol className="public-experience-timeline-track">
+          {milestones.map((milestone, index) => (
+            <li
+              className={`public-experience-timeline-step${milestone.current ? " is-current" : ""}`}
+              key={milestone.id || `${milestone.label}-${index}`}
+            >
+              <span className="public-experience-timeline-marker" aria-hidden="true" />
+              <div className="public-experience-timeline-content">
+                <strong>{milestone.label}</strong>
+                {milestone.date && <span className="public-experience-timeline-date">{milestone.date}</span>}
+                {milestone.description && <p className="public-readable-copy">{milestone.description}</p>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
   );
 }
 
@@ -645,70 +1019,49 @@ function DynamicSectionBlock({ section }) {
     .filter(visibleItem)
     .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder));
   const fields = asArray(section?.fields)
-    .filter((field) => field?.isVisible !== false && field?.visible !== false)
+    .filter((field) => field?.isActive !== false && field?.isVisible !== false && field?.visible !== false)
     .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder));
 
   if (!items.length) return null;
 
   return (
-    <section
-      id={`dynamic-${section?.slug || section?._id || section?.id}`}
-      className="public-section public-dynamic-section"
-      data-section-id={section?._id || section?.id || section?.slug}
-    >
+    <section className="public-dynamic-group" data-section-id={section?._id || section?.id || section?.slug}>
       <SectionHeading
-        eyebrow={section?.eyebrow || "PORTFOLIO / MORE"}
+        eyebrow={section?.eyebrow || "DYNAMIC / PORTFOLIO"}
         title={section?.title || "More"}
         description={section?.subtitle || section?.description}
       />
       <div className="public-card-grid public-dynamic-grid">
         {items.map((item, index) => {
-          const media = getMediaItems(item, ["media", "images", "documents", "files", "attachments"]);
-          const links = asArray(item?.links).filter(visibleItem);
-          const timeline = item?.timeline;
-          const timelineEntries = asArray(timeline?.items || timeline?.entries || timeline);
+          const links = asArray(item?.links).filter((entry) => visibleItem(entry) && !entry?.fieldKey);
+          const media = asArray(item?.media).filter((entry) => entry && !entry?.fieldKey && getDocumentUrl(entry));
+          const hasFields = fields.some((field) => {
+            const value = getDynamicValue(item, field);
+            return value !== "" && value !== null && value !== undefined && (Array.isArray(value) ? value.length > 0 : true);
+          });
           return (
-            <article
-              className="public-panel public-dynamic-card"
-              key={item?._id || item?.id || `${section?.slug || "section"}-${index}`}
-            >
-              {item?.subtitle && <span className="public-dynamic-subtitle">{item.subtitle}</span>}
-              <h3>{item?.title || item?.name || `Item ${index + 1}`}</h3>
-              {item?.description && <p>{item.description}</p>}
+            <article className="public-panel public-dynamic-card" key={item?._id || item?.id || `${section?.slug || "section"}-${index}`}>
+              {(item?.subtitle || item?.title || item?.name) && (
+                <header className="public-dynamic-card-header">
+                  {item?.subtitle && <span className="public-dynamic-subtitle public-readable-copy">{item.subtitle}</span>}
+                  {(item?.title || item?.name) && <h3>{item?.title || item?.name}</h3>}
+                </header>
+              )}
+              {item?.description && <p className="public-readable-copy public-dynamic-description">{item.description}</p>}
 
-              {fields.length > 0 && (
+              {hasFields && (
                 <div className="public-dynamic-fields">
-                  {fields.map((field) => (
-                    <DynamicField
-                      key={field?._id || field?.key}
-                      field={field}
-                      item={item}
-                    />
-                  ))}
+                  {fields.map((field) => <DynamicField key={field?._id || field?.key} field={field} item={item} />)}
                 </div>
               )}
 
-              {timelineEntries.length > 0 && (
-                <div className="public-dynamic-timeline">
-                  {timelineEntries.map((entry, entryIndex) => (
-                    <div className="public-dynamic-timeline-entry" key={entry?._id || entry?.id || entryIndex}>
-                      <strong>{entry?.label || entry?.title || entry?.status || `Step ${entryIndex + 1}`}</strong>
-                      {(entry?.startDate || entry?.endDate || entry?.date) && (
-                        <span>{dateRange(entry?.startDate || entry?.date, entry?.endDate, entry?.isCurrent)}</span>
-                      )}
-                      {entry?.description && <p>{entry.description}</p>}
-                      {Number.isFinite(Number(entry?.progress)) && entry?.progress !== "" && (
-                        <div className="public-dynamic-progress">
-                          <span style={{ width: `${Math.max(0, Math.min(100, Number(entry.progress)))}%` }} />
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
+              <DynamicTimelineView timeline={item?.timeline} />
 
               {media.length > 0 && (
-                <MediaPreview items={media} className="public-dynamic-media" />
+                <div className="public-dynamic-field public-dynamic-field-media">
+                  <span>Documents & media</span>
+                  <MediaPreview items={media} className="public-dynamic-media" />
+                </div>
               )}
 
               {links.length > 0 && (
@@ -716,11 +1069,7 @@ function DynamicSectionBlock({ section }) {
                   {links.map((link, linkIndex) => {
                     const href = link?.url || link?.href;
                     if (!href) return null;
-                    return (
-                      <a key={link?._id || link?.id || `${href}-${linkIndex}`} href={href} target="_blank" rel="noopener noreferrer">
-                        {link?.label || link?.title || "Open link"} <ExternalLink size={14} />
-                      </a>
-                    );
+                    return <a key={link?._id || link?.id || `${href}-${linkIndex}`} href={href} target="_blank" rel="noopener noreferrer">{link?.label || link?.title || "Open link"} <ExternalLink size={14} /></a>;
                   })}
                 </div>
               )}
@@ -750,7 +1099,7 @@ function PublicHome({
 
   const [selectedDetail, setSelectedDetail] = useState(null);
   const [typedRole, setTypedRole] = useState("");
-  const [roleIndex, setRoleIndex] = useState(0);
+  const [activeSkill, setActiveSkill] = useState("");
 
   const isRestoringHistory = useRef(false);
   const selectedDetailRef = useRef(null);
@@ -847,49 +1196,79 @@ function PublicHome({
     profile?.shortBio ||
     "";
 
-  const roles = asArray(
-    hero?.animatedTitles
-  )
-    .filter(visibleItem)
-    .sort(
-      (a, b) =>
-        toNumber(a?.displayOrder) -
-        toNumber(b?.displayOrder)
-    )
-    .map((item) => item?.text)
-    .filter(Boolean);
-
-  const roleTitles = roles.length ? roles : [headline || "Full Stack Developer"];
+  /*
+   * The complete animated headline comes only from the Profile API.
+   * Keep separators and every role in the same string so the complete
+   * headline is typed first, held on screen, and erased only afterwards.
+   * Hero.animatedTitles is intentionally not used for this animation.
+   */
+  const animatedHeadline = String(headline || "").trim();
 
   useEffect(() => {
     let cancelled = false;
     let timer;
     let characterIndex = 0;
-    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-    if (prefersReducedMotion) {
-      setTypedRole(roleTitles[roleIndex % roleTitles.length] || "Full Stack Developer");
+
+    const clearTimer = () => {
+      if (timer) window.clearTimeout(timer);
+    };
+
+    if (!animatedHeadline) {
+      setTypedRole("");
       return undefined;
     }
-    const currentRole = roleTitles[roleIndex % roleTitles.length] || "Full Stack Developer";
+
+    const prefersReducedMotion = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)"
+    )?.matches;
+
+    if (prefersReducedMotion) {
+      setTypedRole(animatedHeadline);
+      return undefined;
+    }
+
     setTypedRole("");
+
     const typeNext = () => {
       if (cancelled) return;
+
       characterIndex += 1;
-      setTypedRole(currentRole.slice(0, characterIndex));
-      if (characterIndex < currentRole.length) {
-        timer = window.setTimeout(typeNext, 75);
-      } else {
-        timer = window.setTimeout(() => {
-          if (!cancelled) setRoleIndex((index) => (index + 1) % roleTitles.length);
-        }, 1700);
+      setTypedRole(animatedHeadline.slice(0, characterIndex));
+
+      if (characterIndex < animatedHeadline.length) {
+        timer = window.setTimeout(typeNext, 65);
+        return;
       }
+
+      // Keep the entire completed headline visible before deleting it.
+      timer = window.setTimeout(deleteNext, 1800);
     };
+
+    const deleteNext = () => {
+      if (cancelled) return;
+
+      characterIndex = Math.max(0, characterIndex - 1);
+      setTypedRole(animatedHeadline.slice(0, characterIndex));
+
+      if (characterIndex > 0) {
+        timer = window.setTimeout(deleteNext, 32);
+        return;
+      }
+
+      // Small pause before typing the same complete Profile headline again.
+      timer = window.setTimeout(() => {
+        characterIndex = 0;
+        typeNext();
+      }, 450);
+    };
+
     timer = window.setTimeout(typeNext, 250);
+
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      clearTimer();
     };
-  }, [roleIndex, roleTitles.join("|")]);
+  }, [animatedHeadline]);
 
   const profilePhoto =
     profile?.profilePhoto?.url ||
@@ -1087,37 +1466,26 @@ const resumeUrl =
               {name || "Your Name"}
             </h1>
 
-            <div className="public-home-role">
-              &gt;{" "}
-              {typedRole || roleTitles[roleIndex % roleTitles.length]}
-
-              <span className="public-home-cursor">
-                _
-              </span>
-            </div>
+            {animatedHeadline && (
+              <div
+                className="public-home-role public-readable-copy"
+                aria-label={animatedHeadline}
+              >
+                &gt;{" "}
+                <span aria-hidden="true">{typedRole}</span>
+                <span className="public-home-cursor" aria-hidden="true">
+                  _
+                </span>
+              </div>
+            )}
 
             {description && (
-              <p className="public-home-description">
+              <p className="public-home-description public-readable-copy">
                 {description}
               </p>
             )}
 
-            {roles.length > 0 && (
-              <div className="public-home-exploring">
-                <span>EXPLORING</span>
 
-                {roles
-                  .slice(0, 4)
-                  .map((role) => (
-                    <span
-                      className="public-home-chip"
-                      key={role}
-                    >
-                      {role}
-                    </span>
-                  ))}
-              </div>
-            )}
 
             <div className="public-home-actions">
               {hero?.primaryCta?.visible !== false &&
@@ -1236,26 +1604,18 @@ const resumeUrl =
               <div className="public-home-profile-card">
                 {hero?.showProfilePhoto !== false &&
                 profilePhoto ? (
-                  <img
+                  <motion.img
                     src={profilePhoto}
                     alt={`${name || "Profile"} profile`}
                     className="public-home-profile-image"
+                    animate={{ y: [0, -5, 0], scale: [1, 1.012, 1] }}
+                    transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
                   />
                 ) : (
                   <div className="public-home-profile-placeholder">
                     <Sparkles size={30} />
                   </div>
                 )}
-
-                <div className="public-home-profile-overlay">
-                  <span>PERSONAL CAREER</span>
-
-                  <strong>
-                    {roles[0] ||
-                      headline ||
-                      "BUILD / CREATE"}
-                  </strong>
-                </div>
 
                 <div className="public-home-profile-footer">
                   <div className="public-home-profile-line">
@@ -1333,12 +1693,15 @@ const resumeUrl =
         <div className="public-skill-list">
           {skills.length ? (
             skills.map((skill) => (
-              <span
-                className="public-skill-pill"
+              <button
+                type="button"
+                className={`public-skill-pill${activeSkill === skill ? " is-active" : ""}`}
                 key={skill}
+                aria-pressed={activeSkill === skill}
+                onClick={() => setActiveSkill((current) => current === skill ? "" : skill)}
               >
                 {skill}
-              </span>
+              </button>
             ))
           ) : (
             <div className="public-empty">
@@ -1450,6 +1813,8 @@ const resumeUrl =
         <div className="public-timeline">
           {publicExperiences.length ? (
             publicExperiences.map((item) => {
+              const timelineEntries = getTimelineEntries(item);
+
               return (
                 <article
                   className="public-panel public-timeline-item"
@@ -1482,9 +1847,13 @@ const resumeUrl =
                       {item?.companyName}
                     </h4>
 
-                    <p>
-                      {item?.description || ""}
-                    </p>
+                    {item?.description && (
+                      <p className="public-readable-copy">
+                        {item.description}
+                      </p>
+                    )}
+
+                    <ExperienceTimelineView item={item} entries={timelineEntries} />
 
                     <div className="public-tag-list">
                       {[
@@ -1709,15 +2078,21 @@ const resumeUrl =
           ADMIN DYNAMIC SECTIONS
       ================================================= */}
 
-      {asArray(dynamicSections?.sections || dynamicSections?.data || dynamicSections)
-        .filter((section) => section && section.isActive !== false && section.isVisible !== false && section.visible !== false)
-        .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder))
-        .map((section) => (
-          <DynamicSectionBlock
-            key={section?._id || section?.id || section?.slug}
-            section={section}
-          />
-        ))}
+      {(() => {
+        const sections = asArray(dynamicSections?.sections || dynamicSections?.data?.sections || dynamicSections?.data || dynamicSections)
+          .filter((section) => section && section.isActive !== false && section.isVisible !== false && section.visible !== false && section.isPublished !== false && section.published !== false)
+          .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder));
+        return sections.length > 0 ? (
+          <section id="dynamic" className="public-section public-dynamic-root">
+            <SectionHeading eyebrow="06 / DYNAMIC" title="Dynamic" description="Courses, achievements, awards and other sections published from the admin panel." />
+            <div className="public-dynamic-groups">
+              {sections.map((section) => (
+                <DynamicSectionBlock key={section?._id || section?.id || section?.slug} section={section} />
+              ))}
+            </div>
+          </section>
+        ) : null;
+      })()}
 
       <DetailsModal
         detail={selectedDetail}

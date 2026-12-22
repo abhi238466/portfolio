@@ -25,39 +25,39 @@
      LIGHT THEME — DEFAULT
      ======================================================= */
 
-  color: #211d1a;
-  background: #f7f3ee;
+  color: #292722;
+  background: #f5f3ef;
 
-  --app-bg: #f7f3ee;
-  --app-bg-deep: #eee8e1;
+  --app-bg: #f5f3ef;
+  --app-bg-deep: #ebe7e0;
 
-  --app-text: #211d1a;
-  --app-text-soft: #403a35;
-  --app-text-muted: #716961;
-  --app-text-faint: #9a9189;
+  --app-text: #292722;
+  --app-text-soft: #45413b;
+  --app-text-muted: #68635b;
+  --app-text-faint: #8b857c;
 
-  --app-surface: #fffdf9;
-  --app-surface-soft: #f5efe9;
+  --app-surface: #fcfbf8;
+  --app-surface-soft: #efede7;
   --app-surface-raised: #ffffff;
 
-  --app-border: rgba(45, 36, 30, 0.12);
-  --app-border-soft: rgba(45, 36, 30, 0.075);
+  --app-border: rgba(47, 43, 36, 0.13);
+  --app-border-soft: rgba(47, 43, 36, 0.075);
 
   /* Warm accent palette */
-  --app-coral: #e85f4b;
-  --app-coral-soft: #ee765f;
-  --app-peach: #e99a62;
-  --app-amber: #d89b3d;
-  --app-rose: #c97999;
-  --app-mint: #5d9e79;
+  --app-coral: #a77f57;
+  --app-coral-soft: #bd9872;
+  --app-peach: #d0b18e;
+  --app-amber: #b58b5e;
+  --app-rose: #a98d86;
+  --app-mint: #718b79;
 
   /* Interactive */
-  --app-focus: #d8614e;
-  --app-selection: rgba(232, 95, 75, 0.20);
+  --app-focus: #9b744f;
+  --app-selection: rgba(167, 127, 87, 0.22);
 
   /* Shadows */
   --app-shadow:
-    rgba(62, 48, 39, 0.15);
+    rgba(47, 43, 36, 0.12);
 
   --app-container: 1360px;
 }
@@ -395,33 +395,33 @@ a {
 html.dark {
   color-scheme: dark;
 
-  --app-bg: #0b0a0a;
-  --app-bg-deep: #070707;
+  --app-bg: #111110;
+  --app-bg-deep: #0b0b0a;
 
-  --app-text: #f7f0e8;
-  --app-text-soft: #ded6ce;
-  --app-text-muted: #9c948c;
-  --app-text-faint: #69625b;
+  --app-text: #f1eee8;
+  --app-text-soft: #d8d2c8;
+  --app-text-muted: #aaa399;
+  --app-text-faint: #777168;
 
-  --app-surface: #151312;
-  --app-surface-soft: #1b1816;
-  --app-surface-raised: #201c19;
+  --app-surface: #191918;
+  --app-surface-soft: #20201e;
+  --app-surface-raised: #262522;
 
-  --app-border: rgba(255, 255, 255, 0.105);
-  --app-border-soft: rgba(255, 255, 255, 0.06);
+  --app-border: rgba(239, 234, 224, 0.13);
+  --app-border-soft: rgba(239, 234, 224, 0.075);
 
-  --app-coral: #ff806b;
-  --app-coral-soft: #ff9b82;
-  --app-peach: #ffb27c;
-  --app-amber: #ffc76d;
-  --app-rose: #e69ab8;
-  --app-mint: #9ed9bd;
+  --app-coral: #c19a70;
+  --app-coral-soft: #d0ad87;
+  --app-peach: #d9b994;
+  --app-amber: #c7a477;
+  --app-rose: #b89b91;
+  --app-mint: #9caf9b;
 
-  --app-focus: #ff9677;
-  --app-selection: rgba(255, 128, 107, 0.25);
+  --app-focus: #d1ad84;
+  --app-selection: rgba(193, 154, 112, 0.27);
 
   --app-shadow:
-    rgba(0, 0, 0, 0.38);
+    rgba(0, 0, 0, 0.42);
 
   background: var(--app-bg);
 }
@@ -947,5 +947,144 @@ html.light .admin-route-loading-card {
 @media (prefers-reduced-motion: reduce) {
   .admin-route-loading-spinner {
     animation: none;
+  }
+}
+
+
+/* =========================================================
+   THEME FOUNDATION REFINEMENT
+   Shared neutral palette for public pages and navigation.
+   Keep component-specific layout rules in their own files.
+   ========================================================= */
+
+:root {
+  color: var(--app-text);
+  background: var(--app-bg);
+  --app-accent: #a77f57;
+  --app-accent-strong: #896744;
+  --app-accent-soft: rgba(167, 127, 87, 0.12);
+  --app-on-accent: #ffffff;
+  --app-card-shadow: 0 18px 48px rgba(47, 43, 36, 0.08);
+}
+
+html.dark {
+  --app-accent: #c19a70;
+  --app-accent-strong: #d2b18a;
+  --app-accent-soft: rgba(193, 154, 112, 0.14);
+  --app-on-accent: #171512;
+  --app-card-shadow: 0 22px 58px rgba(0, 0, 0, 0.28);
+}
+
+html.light {
+  color-scheme: light;
+  background: var(--app-bg);
+}
+
+html.light body {
+  color: var(--app-text);
+  background:
+    radial-gradient(ellipse 70% 52% at 4% -8%, rgba(167, 127, 87, 0.075), transparent 66%),
+    radial-gradient(ellipse 52% 42% at 98% 8%, rgba(193, 177, 151, 0.075), transparent 68%),
+    var(--app-bg);
+}
+
+html.dark body {
+  color: var(--app-text);
+  background:
+    radial-gradient(ellipse 68% 48% at 5% -8%, rgba(193, 154, 112, 0.075), transparent 68%),
+    radial-gradient(ellipse 52% 42% at 98% 12%, rgba(140, 126, 106, 0.045), transparent 70%),
+    var(--app-bg);
+}
+
+html.light .app-shell,
+html.dark .app-shell {
+  color: var(--app-text);
+  background: transparent;
+}
+
+html.light .app-shell::before,
+html.dark .app-shell::before {
+  background: radial-gradient(ellipse, rgba(167, 127, 87, 0.045), transparent 70%);
+}
+
+html.light .app-shell::after,
+html.dark .app-shell::after {
+  background: radial-gradient(circle, rgba(150, 139, 119, 0.035), transparent 70%);
+}
+
+html.light .app-section-divider {
+  background: linear-gradient(90deg, transparent, rgba(47, 43, 36, 0.12) 22%, rgba(47, 43, 36, 0.12) 78%, transparent);
+}
+
+html.dark .app-section-divider {
+  background: linear-gradient(90deg, transparent, rgba(239, 234, 224, 0.12) 22%, rgba(239, 234, 224, 0.12) 78%, transparent);
+}
+
+::selection {
+  background: var(--app-selection);
+  color: var(--app-text);
+}
+
+::-webkit-scrollbar-track {
+  background: var(--app-bg-deep);
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--app-text-muted) 28%, transparent);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--app-accent);
+}
+
+.public-data-loading,
+.admin-route-loading {
+  color: var(--app-text);
+  background:
+    radial-gradient(ellipse 58% 48% at 8% 0%, var(--app-accent-soft), transparent 70%),
+    var(--app-bg);
+}
+
+.public-data-loading-card,
+.admin-route-loading-card {
+  color: var(--app-text);
+  background: var(--app-surface-raised);
+  border-color: var(--app-border);
+  box-shadow: 0 28px 76px var(--app-shadow);
+}
+
+.public-data-loading-brand,
+.admin-route-loading-icon {
+  color: var(--app-accent);
+  border-color: var(--app-border);
+  background: var(--app-accent-soft);
+}
+
+.public-data-loading-spinner,
+.admin-route-loading-spinner {
+  border-color: var(--app-border);
+  border-top-color: var(--app-accent);
+  border-right-color: var(--app-accent-strong);
+}
+
+.public-data-loading-card h1,
+.admin-route-loading-card h1 {
+  color: var(--app-text);
+}
+
+.public-data-loading-card p,
+.admin-route-loading-card p {
+  color: var(--app-text-muted);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --app-text-muted: #514c45;
+    --app-border: rgba(35, 32, 27, 0.24);
+  }
+
+  html.dark {
+    --app-text-muted: #c5bfb4;
+    --app-border: rgba(245, 240, 230, 0.25);
   }
 }
