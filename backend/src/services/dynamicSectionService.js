@@ -628,7 +628,7 @@ const normalizeFieldValue = (value, field) => {
 
     case "url":
       return normalizeHttpUrl(value, fieldName, {
-        isRequired: field.isRequired,
+        required: field.isRequired,
       });
 
     case "number": {
@@ -914,6 +914,15 @@ const normalizeMedia = (media, section, existingItem = null) => {
       true
     );
 
+    // Dynamic Section assets must belong to this feature's Cloudinary folder.
+    // This prevents a forged item payload from attaching unrelated Cloudinary
+    // assets that could later be deleted during image replacement or cleanup.
+    if (!publicId.startsWith("portfolio/dynamic-sections/")) {
+      throw createServiceError(
+        `Image ${index + 1} must belong to the Dynamic Sections Cloudinary folder.`
+      );
+    }
+
     if (seenPublicIds.has(publicId)) {
       throw createServiceError(
         `Duplicate Cloudinary image "${publicId}" was supplied.`
@@ -1018,7 +1027,7 @@ const normalizeMedia = (media, section, existingItem = null) => {
       isPrimary: normalizeBoolean(
         rawImage.isPrimary,
         `Image ${index + 1} primary status`,
-        index === 0
+        count === 1
       ),
       isVisible: normalizeBoolean(
         rawImage.isVisible,
@@ -1152,7 +1161,8 @@ const normalizeTimeline = (timeline, existingItem = null) => {
 const normalizeItemPayload = (
   payload = {},
   section,
-  existingItem = null
+  existingItem = null,
+  options = {}
 ) => {
   ensureObject(payload, "Item payload");
 
@@ -1174,26 +1184,44 @@ const normalizeItemPayload = (
     existingItem
   );
 
-  // Required link/image fields are validated separately because their data
-  // is stored in dedicated metadata arrays rather than `values`.
-  section.fields
-    .filter(
-      (field) =>
-        field.isActive !== false &&
-        field.isRequired &&
-        ["single-link", "multiple-links", "single-image", "multiple-images"].includes(
-          field.type
-        )
-    )
-    .forEach((field) => {
-      const source = ["single-link", "multiple-links"].includes(field.type)
-        ? links
-        : media;
+  // Required link/image fields are stored outside `values`. A new item must
+  // exist in MongoDB before it has an ID for the Cloudinary upload routes.
+  // Creation and hidden draft edits may therefore temporarily omit them.
+  const allowIncompleteRequiredAssets =
+    options.allowIncompleteRequiredAssets === true;
 
-      if (!source.some((entry) => entry.fieldKey === field.key)) {
-        throw createServiceError(`${field.label} is required.`);
-      }
-    });
+  const missingRequiredAssets = section.fields.filter(
+    (field) =>
+      field.isActive !== false &&
+      field.isRequired &&
+      ["single-link", "multiple-links", "single-image", "multiple-images"].includes(
+        field.type
+      ) &&
+      !(
+        ["single-link", "multiple-links"].includes(field.type)
+          ? links
+          : media
+      ).some((entry) => entry.fieldKey === field.key)
+  );
+
+  if (!allowIncompleteRequiredAssets && missingRequiredAssets.length > 0) {
+    throw createServiceError(
+      `${missingRequiredAssets[0].label} is required.`
+    );
+  }
+
+  const hasMissingRequiredAssets = missingRequiredAssets.length > 0;
+  const requestedVisibility = hasOwn(payload, "isVisible")
+    ? normalizeBoolean(payload.isVisible, "Item visibility", true)
+    : existingItem?.isVisible !== false;
+
+  if (hasMissingRequiredAssets && requestedVisibility) {
+    if (!allowIncompleteRequiredAssets) {
+      throw createServiceError(
+        `${missingRequiredAssets[0].label} is required before this item can be visible.`
+      );
+    }
+  }
 
   return {
     section: section._id,
@@ -1201,9 +1229,7 @@ const normalizeItemPayload = (
     links,
     media,
     timeline: normalizeTimeline(payload.timeline, existingItem),
-    isVisible: hasOwn(payload, "isVisible")
-      ? normalizeBoolean(payload.isVisible, "Item visibility", true)
-      : existingItem?.isVisible !== false,
+    isVisible: hasMissingRequiredAssets ? false : requestedVisibility,
     isFeatured: hasOwn(payload, "isFeatured")
       ? normalizeBoolean(payload.isFeatured, "Item featured status", false)
       : existingItem?.isFeatured === true,
@@ -1561,7 +1587,14 @@ const getAdminItemById = async (itemId) => {
 
 const createItem = async (sectionId, payload) => {
   const section = await getActiveSectionById(sectionId);
-  const normalized = normalizeItemPayload(payload, section);
+
+  // Create the MongoDB item first so it receives an ID. The frontend can then
+  // upload required single/multiple images through the protected item routes.
+  // Missing required links/images keep the item hidden until the admin finishes
+  // configuring it and explicitly publishes it.
+  const normalized = normalizeItemPayload(payload, section, null, {
+    allowIncompleteRequiredAssets: true,
+  });
 
   return DynamicSectionItem.create(normalized);
 };
@@ -1573,7 +1606,12 @@ const updateItem = async (itemId, payload) => {
   const normalized = normalizeItemPayload(
     payload,
     section,
-    item
+    item,
+    {
+      // Hidden items are drafts. They can be edited and receive their required
+      // assets over multiple requests; visible items must remain valid.
+      allowIncompleteRequiredAssets: item.isVisible === false,
+    }
   );
 
   const previousMedia = item.media || [];
@@ -1592,8 +1630,39 @@ const updateItem = async (itemId, payload) => {
   return item;
 };
 
+const assertRequiredItemAssets = (item, section) => {
+  const requiredAssetFields = (section.fields || []).filter(
+    (field) =>
+      field.isActive !== false &&
+      field.isRequired &&
+      ["single-link", "multiple-links", "single-image", "multiple-images"].includes(
+        field.type
+      )
+  );
+
+  for (const field of requiredAssetFields) {
+    const source = ["single-link", "multiple-links"].includes(field.type)
+      ? item.links || []
+      : item.media || [];
+
+    if (!source.some((entry) => entry.fieldKey === field.key)) {
+      throw createServiceError(
+        `${field.label} is required before this item can be made visible.`
+      );
+    }
+  }
+};
+
 const updateItemStatus = async (itemId, payload = {}) => {
   const item = await getItemById(itemId);
+
+  if (
+    hasOwn(payload, "isVisible") &&
+    normalizeBoolean(payload.isVisible, "Item visibility", false)
+  ) {
+    const section = await getSectionById(item.section);
+    assertRequiredItemAssets(item, section);
+  }
 
   if (hasOwn(payload, "isActive")) {
     item.isActive = normalizeBoolean(
@@ -1835,6 +1904,7 @@ module.exports = {
   normalizeSectionPayload,
   normalizeFieldDefinitions,
   normalizeItemPayload,
+  assertRequiredItemAssets,
   sanitizeItemForPublic,
   sanitizeSectionForPublic,
 };

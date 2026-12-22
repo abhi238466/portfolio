@@ -25,11 +25,6 @@ const {
   deleteDynamicSectionImage,
 } = require("../services/cloudinaryService");
 
-const {
-  getAdminItemById: getDynamicItemById,
-  getAdminSectionById: getDynamicSectionById,
-  updateItem: updateDynamicItem,
-} = require("../services/dynamicSectionService");
 
 /*
 |--------------------------------------------------------------------------
@@ -116,7 +111,7 @@ const getRequestBody = (req) => {
 | ADMIN: GET ALL SECTIONS
 |--------------------------------------------------------------------------
 |
-| GET /api/dynamic-sections/admin
+| GET /api/admin/dynamic-sections
 |--------------------------------------------------------------------------
 */
 
@@ -144,7 +139,7 @@ const getAdminSectionsController = async (req, res) => {
 | ADMIN: GET ONE SECTION
 |--------------------------------------------------------------------------
 |
-| GET /api/dynamic-sections/admin/:sectionId
+| GET /api/admin/dynamic-sections/:sectionId
 |--------------------------------------------------------------------------
 */
 
@@ -174,7 +169,7 @@ const getAdminSectionByIdController = async (req, res) => {
 | ADMIN: CREATE SECTION
 |--------------------------------------------------------------------------
 |
-| POST /api/dynamic-sections/admin
+| POST /api/admin/dynamic-sections
 |--------------------------------------------------------------------------
 */
 
@@ -204,7 +199,7 @@ const createSectionController = async (req, res) => {
 | ADMIN: UPDATE SECTION
 |--------------------------------------------------------------------------
 |
-| PATCH /api/dynamic-sections/admin/:sectionId
+| PATCH /api/admin/dynamic-sections/:sectionId
 |--------------------------------------------------------------------------
 */
 
@@ -235,7 +230,7 @@ const updateSectionController = async (req, res) => {
 | ADMIN: UPDATE SECTION STATUS / VISIBILITY
 |--------------------------------------------------------------------------
 |
-| PATCH /api/dynamic-sections/admin/:sectionId/status
+| PATCH /api/admin/dynamic-sections/:sectionId/status
 |
 | Body:
 | {
@@ -272,7 +267,7 @@ const updateSectionStatusController = async (req, res) => {
 | ADMIN: REORDER SECTIONS
 |--------------------------------------------------------------------------
 |
-| PATCH /api/dynamic-sections/admin/reorder
+| PATCH /api/admin/dynamic-sections/reorder
 |
 | Body:
 | {
@@ -306,7 +301,7 @@ const reorderSectionsController = async (req, res) => {
 | ADMIN: DELETE SECTION
 |--------------------------------------------------------------------------
 |
-| DELETE /api/dynamic-sections/admin/:sectionId
+| DELETE /api/admin/dynamic-sections/:sectionId
 |
 | The service deletes the section and its child items, then attempts
 | Cloudinary cleanup for all images associated with those items.
@@ -339,7 +334,7 @@ const deleteSectionController = async (req, res) => {
 | ADMIN: GET ALL ITEMS IN A SECTION
 |--------------------------------------------------------------------------
 |
-| GET /api/dynamic-sections/admin/:sectionId/items
+| GET /api/admin/dynamic-sections/:sectionId/items
 |--------------------------------------------------------------------------
 */
 
@@ -369,7 +364,7 @@ const getAdminItemsController = async (req, res) => {
 | ADMIN: GET ONE ITEM
 |--------------------------------------------------------------------------
 |
-| GET /api/dynamic-sections/admin/items/:itemId
+| GET /api/admin/dynamic-sections/items/:itemId
 |--------------------------------------------------------------------------
 */
 
@@ -399,7 +394,7 @@ const getAdminItemByIdController = async (req, res) => {
 | ADMIN: CREATE ITEM
 |--------------------------------------------------------------------------
 |
-| POST /api/dynamic-sections/admin/:sectionId/items
+| POST /api/admin/dynamic-sections/:sectionId/items
 |
 | `values`, `links`, `media` metadata and optional `timeline` are validated
 | by dynamicSectionService against the parent section's field definitions.
@@ -433,7 +428,7 @@ const createItemController = async (req, res) => {
 | ADMIN: UPDATE ITEM
 |--------------------------------------------------------------------------
 |
-| PATCH /api/dynamic-sections/admin/items/:itemId
+| PATCH /api/admin/dynamic-sections/items/:itemId
 |--------------------------------------------------------------------------
 */
 
@@ -464,7 +459,7 @@ const updateItemController = async (req, res) => {
 | ADMIN: UPDATE ITEM STATUS
 |--------------------------------------------------------------------------
 |
-| PATCH /api/dynamic-sections/admin/items/:itemId/status
+| PATCH /api/admin/dynamic-sections/items/:itemId/status
 |
 | Body may contain:
 | {
@@ -502,7 +497,7 @@ const updateItemStatusController = async (req, res) => {
 | ADMIN: REORDER ITEMS
 |--------------------------------------------------------------------------
 |
-| PATCH /api/dynamic-sections/admin/:sectionId/items/reorder
+| PATCH /api/admin/dynamic-sections/:sectionId/items/reorder
 |
 | Body:
 | {
@@ -540,7 +535,7 @@ const reorderItemsController = async (req, res) => {
 | ADMIN: DELETE ITEM
 |--------------------------------------------------------------------------
 |
-| DELETE /api/dynamic-sections/admin/items/:itemId
+| DELETE /api/admin/dynamic-sections/items/:itemId
 |
 | The service removes the MongoDB item and attempts to delete its
 | associated Cloudinary images.
@@ -588,7 +583,11 @@ const getUploadedFiles = (req) => {
 };
 
 const getImageFieldForItem = async (itemId, fieldKey) => {
-  const item = await getDynamicItemById(itemId);
+  const item = await getAdminItemById(itemId);
+
+  if (!item) {
+    throw createUploadError("Dynamic section item was not found.", 404);
+  }
 
   const normalizedFieldKey =
     typeof fieldKey === "string"
@@ -599,9 +598,14 @@ const getImageFieldForItem = async (itemId, fieldKey) => {
     throw createUploadError("Image field key is required.");
   }
 
-  const section = await getDynamicSectionById(
-    String(item.section?._id || item.section)
-  );
+  const sectionId = item.section?._id || item.section;
+  const section = sectionId
+    ? await getAdminSectionById(String(sectionId))
+    : null;
+
+  if (!section) {
+    throw createUploadError("The parent Dynamic Section was not found.", 404);
+  }
 
   const field = (section.fields || []).find(
     (entry) =>
@@ -650,7 +654,11 @@ const toDynamicImageMetadata = (
 
 const cleanupNewCloudinaryImages = async (images = []) => {
   for (const image of images) {
-    if (!image?.publicId) continue;
+    if (
+      !image?.publicId ||
+      typeof image.publicId !== "string" ||
+      !image.publicId.startsWith("portfolio/dynamic-sections/")
+    ) continue;
 
     try {
       await deleteDynamicSectionImage(image.publicId);
@@ -668,7 +676,7 @@ const cleanupNewCloudinaryImages = async (images = []) => {
 | ADMIN: UPLOAD / REPLACE ITEM IMAGES
 |--------------------------------------------------------------------------
 |
-| POST /api/dynamic-sections/admin/items/:itemId/images
+| POST /api/admin/dynamic-sections/items/:itemId/images
 |
 | Multipart fields:
 | - image: one image
@@ -767,6 +775,16 @@ const uploadItemImagesController = async (req, res) => {
       const cloudinaryImage =
         await uploadDynamicSectionImage(file);
 
+      if (
+        !cloudinaryImage?.publicId ||
+        !cloudinaryImage?.url
+      ) {
+        throw createUploadError(
+          "Cloudinary did not return valid image metadata.",
+          502
+        );
+      }
+
       uploadedImages.push(cloudinaryImage);
     }
 
@@ -784,12 +802,14 @@ const uploadItemImagesController = async (req, res) => {
           image,
           field.key,
           nextDisplayOrder + index,
-          retainedMedia.every((entry) => entry.isPrimary !== true) &&
+          retainedMedia
+            .filter((entry) => entry.fieldKey === field.key)
+            .every((entry) => entry.isPrimary !== true) &&
             index === 0
         )
     );
 
-    const updatedItem = await updateDynamicItem(
+    const updatedItem = await updateItem(
       req.params.itemId,
       {
         values: item.values || [],
@@ -811,13 +831,21 @@ const uploadItemImagesController = async (req, res) => {
       );
     }
 
+    const cleanupFailures =
+      updatedItem._cloudinaryCleanupFailures || [];
+
     return sendSuccess(
       res,
-      201,
+      replacePublicId || field.type === "single-image" ? 200 : 201,
       replacePublicId || field.type === "single-image"
-        ? "Dynamic section image replaced successfully."
+        ? cleanupFailures.length > 0
+          ? "Image replaced in MongoDB. The previous Cloudinary image needs cleanup retry."
+          : "Dynamic section image replaced successfully."
         : "Dynamic section images uploaded successfully.",
-      { item: updatedItem }
+      {
+        item: updatedItem,
+        cleanupFailures,
+      }
     );
   } catch (error) {
     await cleanupNewCloudinaryImages(uploadedImages);
@@ -835,7 +863,7 @@ const uploadItemImagesController = async (req, res) => {
 | ADMIN: DELETE ITEM IMAGE
 |--------------------------------------------------------------------------
 |
-| DELETE /api/dynamic-sections/admin/items/:itemId/images
+| DELETE /api/admin/dynamic-sections/items/:itemId/images
 |
 | JSON body:
 | {
@@ -859,7 +887,7 @@ const deleteItemImageController = async (req, res) => {
       throw createUploadError("Image public ID is required.");
     }
 
-    const item = await getDynamicItemById(req.params.itemId);
+    const item = await getAdminItemById(req.params.itemId);
 
     const currentMedia = (item.media || []).map((image) =>
       typeof image.toObject === "function"
@@ -878,21 +906,81 @@ const deleteItemImageController = async (req, res) => {
       );
     }
 
-    const remainingMedia = currentMedia.filter(
+    let remainingMedia = currentMedia.filter(
       (image) => image.publicId !== publicId
     );
 
-    const updatedItem = await updateDynamicItem(
+    // Preserve one primary image per image field. If the primary image is
+    // deleted, promote the earliest remaining image in that same field.
+    if (imageToDelete.isPrimary === true) {
+      const sameFieldImages = remainingMedia
+        .filter((image) => image.fieldKey === imageToDelete.fieldKey)
+        .sort(
+          (a, b) =>
+            (Number(a.displayOrder) || 0) -
+            (Number(b.displayOrder) || 0)
+        );
+
+      if (sameFieldImages.length > 0) {
+        const promotedPublicId = sameFieldImages[0].publicId;
+
+        remainingMedia = remainingMedia.map((image) => ({
+          ...image,
+          isPrimary: image.publicId === promotedPublicId
+            ? true
+            : image.fieldKey === imageToDelete.fieldKey
+              ? false
+              : image.isPrimary === true,
+        }));
+      }
+    }
+
+    const sectionId = item.section?._id || item.section;
+    const section = await getAdminSectionById(String(sectionId));
+
+    if (!section) {
+      throw createUploadError("The parent Dynamic Section was not found.", 404);
+    }
+
+    // A published item must not remain public after its last required image
+    // is removed. Hide it first (while the current required asset still
+    // exists), then persist the media deletion as a valid hidden draft.
+    const missingRequiredImage = (section.fields || []).some((field) =>
+      field.isActive !== false &&
+      field.isRequired === true &&
+      ["single-image", "multiple-images"].includes(field.type) &&
+      !remainingMedia.some((image) => image.fieldKey === field.key)
+    );
+
+    let itemForUpdate = item;
+
+    if (missingRequiredImage && item.isVisible !== false) {
+      itemForUpdate = await updateItem(
+        req.params.itemId,
+        {
+          values: item.values || [],
+          links: item.links || [],
+          media: currentMedia,
+          timeline: item.timeline || {},
+          isVisible: false,
+          isFeatured: item.isFeatured,
+          isActive: item.isActive,
+          displayOrder: item.displayOrder,
+        }
+      );
+    }
+
+    const updatedItem = await updateItem(
       req.params.itemId,
       {
-        values: item.values || [],
-        links: item.links || [],
+        values: itemForUpdate.values || [],
+        links: itemForUpdate.links || [],
         media: remainingMedia,
-        timeline: item.timeline || {},
-        isVisible: item.isVisible,
-        isFeatured: item.isFeatured,
-        isActive: item.isActive,
-        displayOrder: item.displayOrder,
+        timeline: itemForUpdate.timeline || {},
+        isVisible: itemForUpdate.isVisible,
+        isFeatured: itemForUpdate.isFeatured,
+        isActive: itemForUpdate.isActive,
+        displayOrder: itemForUpdate.displayOrder,
       }
     );
 
@@ -911,7 +999,9 @@ const deleteItemImageController = async (req, res) => {
       200,
       cleanupFailures.length > 0
         ? "Image removed from the item. Cloudinary cleanup requires retry."
-        : "Dynamic section image deleted successfully.",
+        : missingRequiredImage
+          ? "Required image deleted. The item was automatically hidden until a replacement is uploaded."
+          : "Dynamic section image deleted successfully.",
       {
         item: updatedItem,
         cleanupFailures,
