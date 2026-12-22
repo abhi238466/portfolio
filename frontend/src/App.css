@@ -1088,3 +1088,240 @@ html.dark .app-section-divider {
     --app-border: rgba(245, 240, 230, 0.25);
   }
 }
+
+/* =========================================================
+   PORTFOLIO THEME SYSTEM — FINAL GLOBAL FOUNDATION
+   Neutral ink + sapphire/teal accents.
+   The Navbar remains the single owner of html.dark/html.light.
+   Component layouts remain in their own stylesheets.
+   ========================================================= */
+
+:root,
+html.light {
+  color-scheme: light;
+
+  /* Light surfaces: soft cool-white, never pure-white glare. */
+  --app-bg: #f3f6fc;
+  --app-bg-deep: #e9eef7;
+  --app-text: #172238;
+  --app-text-soft: #34435d;
+  --app-text-muted: #58677f;
+  --app-text-faint: #78869b;
+  --app-surface: #f8faff;
+  --app-surface-soft: #edf2fa;
+  --app-surface-raised: #ffffff;
+  --app-border: rgba(35, 55, 88, 0.14);
+  --app-border-soft: rgba(35, 55, 88, 0.085);
+
+  /* Accessible accent contrast on light surfaces. */
+  --app-accent: #365fce;
+  --app-accent-strong: #294da9;
+  --app-accent-soft: rgba(54, 95, 206, 0.10);
+  --app-coral: #365fce;
+  --app-coral-soft: #426fdf;
+  --app-peach: #56a9b7;
+  --app-amber: #5277c8;
+  --app-rose: #7d78bd;
+  --app-mint: #258d82;
+  --app-focus: #315fcf;
+  --app-selection: rgba(54, 95, 206, 0.18);
+  --app-on-accent: #ffffff;
+
+  --app-shadow: rgba(28, 45, 76, 0.10);
+  --app-card-shadow: 0 18px 48px rgba(28, 45, 76, 0.075);
+  --app-container: 1360px;
+
+  color: var(--app-text);
+  background: var(--app-bg);
+}
+
+html.dark {
+  color-scheme: dark;
+
+  /* Deep blue-charcoal, with enough separation between surfaces. */
+  --app-bg: #0b1020;
+  --app-bg-deep: #070b15;
+  --app-text: #edf2ff;
+  --app-text-soft: #d5def2;
+  --app-text-muted: #aab7d0;
+  --app-text-faint: #8291ad;
+  --app-surface: #111a2d;
+  --app-surface-soft: #17233a;
+  --app-surface-raised: #1c2942;
+  --app-border: rgba(183, 202, 239, 0.17);
+  --app-border-soft: rgba(183, 202, 239, 0.10);
+
+  --app-accent: #91aaff;
+  --app-accent-strong: #b4c4ff;
+  --app-accent-soft: rgba(116, 148, 255, 0.15);
+  --app-coral: #91aaff;
+  --app-coral-soft: #b4c4ff;
+  --app-peach: #68c8cb;
+  --app-amber: #a6b8ff;
+  --app-rose: #c0a8ee;
+  --app-mint: #66d5c1;
+  --app-focus: #a9bcff;
+  --app-selection: rgba(126, 157, 255, 0.28);
+  --app-on-accent: #0b1020;
+
+  --app-shadow: rgba(0, 0, 0, 0.38);
+  --app-card-shadow: 0 22px 58px rgba(0, 0, 0, 0.30);
+
+  color: var(--app-text);
+  background: var(--app-bg);
+}
+
+html,
+body {
+  color: var(--app-text);
+  background-color: var(--app-bg);
+  transition: color 260ms ease, background-color 260ms ease;
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse 68% 48% at 4% -8%, rgba(75, 111, 198, 0.065), transparent 68%),
+    radial-gradient(ellipse 52% 42% at 98% 10%, rgba(58, 157, 164, 0.045), transparent 70%);
+  background-color: var(--app-bg);
+}
+
+html.dark body {
+  background-image:
+    radial-gradient(ellipse 68% 48% at 4% -8%, rgba(87, 119, 224, 0.13), transparent 68%),
+    radial-gradient(ellipse 52% 42% at 98% 10%, rgba(46, 163, 164, 0.075), transparent 70%);
+  background-color: var(--app-bg);
+}
+
+.app-shell,
+html.light .app-shell,
+html.dark .app-shell {
+  color: var(--app-text);
+  background: transparent;
+}
+
+.app-shell::before {
+  background: radial-gradient(ellipse, rgba(76, 111, 205, 0.075), transparent 70%);
+  opacity: 0.75;
+}
+
+.app-shell::after {
+  background: radial-gradient(circle, rgba(48, 164, 159, 0.055), transparent 70%);
+  opacity: 0.75;
+}
+
+.app-section-divider {
+  background: linear-gradient(90deg, transparent, var(--app-border) 22%, var(--app-border) 78%, transparent);
+}
+
+html.dark .app-section-divider,
+html.light .app-section-divider {
+  background: linear-gradient(90deg, transparent, var(--app-border) 22%, var(--app-border) 78%, transparent);
+}
+
+/* Keep the global text readable and controls consistent in both modes. */
+::selection {
+  color: var(--app-text);
+  background: var(--app-selection);
+}
+
+:focus-visible {
+  outline: 2px solid var(--app-focus);
+  outline-offset: 3px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--app-bg-deep);
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--app-text-muted) 32%, transparent);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--app-accent);
+}
+
+/* Theme-aware shared loading/authentication surfaces. */
+.public-data-loading,
+.admin-route-loading {
+  color: var(--app-text);
+  background:
+    radial-gradient(ellipse 58% 48% at 8% 0%, var(--app-accent-soft), transparent 70%),
+    var(--app-bg);
+}
+
+.public-data-loading-card,
+.admin-route-loading-card {
+  color: var(--app-text);
+  background: var(--app-surface-raised);
+  border-color: var(--app-border);
+  box-shadow: 0 28px 76px var(--app-shadow);
+}
+
+.public-data-loading-brand,
+.admin-route-loading-icon {
+  color: var(--app-accent);
+  border-color: var(--app-border);
+  background: var(--app-accent-soft);
+}
+
+.public-data-loading-spinner,
+.admin-route-loading-spinner {
+  border-color: var(--app-border);
+  border-top-color: var(--app-accent);
+  border-right-color: var(--app-peach);
+}
+
+.public-data-loading-card h1,
+.admin-route-loading-card h1 {
+  color: var(--app-text);
+}
+
+.public-data-loading-card p,
+.admin-route-loading-card p {
+  color: var(--app-text-muted);
+}
+
+/* Smooth theme changes without forcing expensive transitions on every node. */
+.navbar-container,
+.navbar-brand,
+.navbar-nav-link,
+.navbar-icon-button,
+.navbar-admin-button,
+.navbar-mobile-toggle,
+.navbar-mobile-panel,
+.navbar-mobile-link {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: 240ms;
+  transition-timing-function: ease;
+}
+
+@media (max-width: 768px) {
+  .app-content-container,
+  .app-section-divider {
+    width: calc(100% - 40px);
+  }
+}
+
+@media (max-width: 480px) {
+  .app-content-container,
+  .app-section-divider {
+    width: calc(100% - 28px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body,
+  .navbar-container,
+  .navbar-brand,
+  .navbar-nav-link,
+  .navbar-icon-button,
+  .navbar-admin-button,
+  .navbar-mobile-toggle,
+  .navbar-mobile-panel,
+  .navbar-mobile-link {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

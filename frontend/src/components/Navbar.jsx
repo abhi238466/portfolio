@@ -80,12 +80,20 @@ function Navbar({
   */
 
   useEffect(() => {
-    document.body.style.overflow = isMenuOpen
-      ? "hidden"
-      : "";
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousRootOverflow = document.documentElement.style.overflow;
+
+    if (isMenuOpen) {
+      document.body.style.overflow = "hidden";
+      document.documentElement.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousRootOverflow;
+    }
 
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousRootOverflow;
     };
   }, [isMenuOpen]);
 
@@ -540,6 +548,9 @@ function Navbar({
             <motion.div
               id="mobile-navigation"
               className="navbar-mobile-panel"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Mobile navigation menu"
               initial={{
                 opacity: 0,
                 y: -18,
@@ -589,6 +600,7 @@ function Navbar({
                           item.label
                         }
                         type="button"
+                        aria-current={isActive ? "location" : undefined}
                         className={`navbar-mobile-link ${
                           isActive
                             ? "is-active"

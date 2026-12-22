@@ -1119,3 +1119,178 @@
     transition: none;
   }
 }
+
+/* =========================================================
+   FINAL NAVBAR RESPONSIVE + THEME SAFETY OVERRIDES
+   Keeps all navigation content data-driven.
+   ========================================================= */
+
+.navbar {
+  --navbar-accent: var(--app-accent, var(--app-coral, #7895d8));
+  --navbar-accent-soft: var(--app-accent-soft, color-mix(in srgb, var(--navbar-accent) 14%, transparent));
+  --navbar-panel-bg: var(--app-surface, #171b23);
+  isolation: isolate;
+}
+
+.navbar-container,
+.navbar-mobile-panel {
+  color: var(--app-text, #f3f5f8);
+  background-color: var(--navbar-panel-bg);
+  border-color: var(--app-border, rgba(128, 145, 170, 0.24));
+}
+
+.navbar-brand:hover,
+.navbar-icon-button:hover,
+.navbar-mobile-toggle:hover,
+.navbar-mobile-theme-button:hover {
+  background: var(--navbar-accent-soft);
+}
+
+.navbar-brand-mark {
+  border-color: color-mix(in srgb, var(--navbar-accent) 42%, var(--app-border, transparent));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--navbar-accent) 18%, var(--navbar-panel-bg)), color-mix(in srgb, var(--navbar-accent) 5%, var(--navbar-panel-bg)));
+}
+
+.navbar-brand-mark::before {
+  background: color-mix(in srgb, var(--navbar-accent) 28%, transparent);
+}
+
+.navbar-brand-letter,
+.navbar-active-indicator,
+.navbar-admin-button svg,
+.navbar-mobile-link.is-active .navbar-mobile-link-number,
+.navbar-mobile-link:hover .navbar-mobile-link-arrow,
+.navbar-mobile-admin-button svg {
+  color: var(--navbar-accent);
+}
+
+.navbar-active-indicator {
+  background: var(--navbar-accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--navbar-accent) 62%, transparent);
+}
+
+.navbar-admin-button,
+.navbar-mobile-admin-button {
+  border-color: color-mix(in srgb, var(--navbar-accent) 34%, var(--app-border, transparent));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--navbar-accent) 12%, var(--navbar-panel-bg)), color-mix(in srgb, var(--navbar-accent) 4%, var(--navbar-panel-bg)));
+  color: var(--app-text, #f3f5f8);
+}
+
+.navbar-admin-button:hover,
+.navbar-mobile-admin-button:hover {
+  border-color: color-mix(in srgb, var(--navbar-accent) 55%, var(--app-border, transparent));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--navbar-accent) 18%, var(--navbar-panel-bg)), color-mix(in srgb, var(--navbar-accent) 8%, var(--navbar-panel-bg)));
+}
+
+.navbar-mobile-panel {
+  top: calc(env(safe-area-inset-top, 0px) + 88px);
+  bottom: auto;
+  max-height: calc(100vh - 104px - env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 104px - env(safe-area-inset-bottom, 0px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
+  touch-action: pan-y;
+}
+
+.navbar-mobile-navigation {
+  min-width: 0;
+}
+
+.navbar-mobile-link {
+  min-width: 0;
+}
+
+.navbar-mobile-link-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.navbar-mobile-footer {
+  position: sticky;
+  bottom: -1px;
+  z-index: 1;
+  padding-top: 8px;
+  padding-bottom: max(2px, env(safe-area-inset-bottom, 0px));
+  background: var(--navbar-panel-bg);
+}
+
+.navbar-mobile-link.is-active {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--navbar-accent) 13%, transparent), transparent);
+  border-color: color-mix(in srgb, var(--navbar-accent) 22%, transparent);
+}
+
+.navbar-nav-link:focus-visible,
+.navbar-brand:focus-visible,
+.navbar-icon-button:focus-visible,
+.navbar-admin-button:focus-visible,
+.navbar-mobile-toggle:focus-visible,
+.navbar-mobile-link:focus-visible,
+.navbar-mobile-theme-button:focus-visible,
+.navbar-mobile-admin-button:focus-visible {
+  outline: 2px solid var(--navbar-accent);
+  outline-offset: 3px;
+}
+
+html.light .navbar-container,
+html.light .navbar-mobile-panel {
+  color: var(--app-text, #202735);
+  background-color: var(--app-surface, #ffffff);
+  border-color: var(--app-border, rgba(35, 48, 68, 0.16));
+  box-shadow: 0 18px 48px var(--app-shadow, rgba(25, 35, 52, 0.12)), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+html.dark .navbar-container,
+html.dark .navbar-mobile-panel {
+  color: var(--app-text, #f3f5f8);
+  background-color: var(--app-surface, #171b23);
+  border-color: var(--app-border, rgba(160, 175, 198, 0.18));
+}
+
+@media (max-width: 800px) {
+  .navbar-mobile-panel {
+    left: max(10px, env(safe-area-inset-left, 0px));
+    right: max(10px, env(safe-area-inset-right, 0px));
+    padding: clamp(12px, 3.5vw, 18px);
+    border-radius: 18px;
+  }
+
+  .navbar-mobile-footer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 360px) {
+  .navbar-mobile-footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .navbar-mobile-link {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    padding-inline: 10px;
+  }
+}
+
+@media (max-height: 560px) and (max-width: 800px) {
+  .navbar-mobile-panel {
+    top: calc(env(safe-area-inset-top, 0px) + 72px);
+    max-height: calc(100vh - 84px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 84px - env(safe-area-inset-bottom, 0px));
+  }
+
+  .navbar-mobile-link {
+    min-height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar-container,
+  .navbar-brand-mark,
+  .navbar-mobile-panel,
+  .navbar-mobile-link-arrow {
+    scroll-behavior: auto;
+    transition-duration: 0.01ms !important;
+  }
+}
