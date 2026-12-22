@@ -1155,48 +1155,74 @@ const normalizeTimeline = (timeline, existingItem = null) => {
     false
   );
 
+  const startLabel = normalizeString(
+    source.startLabel,
+    "Timeline start label",
+    100,
+    false
+  );
+  const endLabel = normalizeString(
+    source.endLabel,
+    "Timeline end label",
+    100,
+    false
+  );
+  const description = normalizeString(
+    source.description,
+    "Timeline description",
+    1000,
+    false
+  );
+
   if (!enabled) {
     return {
       enabled: false,
       startDate: null,
       endDate: null,
+      status: "not-started",
+      progressPercentage: 0,
       isOngoing: false,
-      startLabel: normalizeString(
-        source.startLabel,
-        "Timeline start label",
-        100,
-        false
-      ),
-      endLabel: normalizeString(
-        source.endLabel,
-        "Timeline end label",
-        100,
-        false
-      ),
-      description: normalizeString(
-        source.description,
-        "Timeline description",
-        1000,
-        false
-      ),
+      startLabel,
+      endLabel,
+      description,
     };
   }
 
-  const isOngoing = normalizeBoolean(
+  const legacyIsOngoing = normalizeBoolean(
     source.isOngoing,
     "Timeline ongoing status",
     false
   );
+  const status = source.status ||
+    (legacyIsOngoing
+      ? "present"
+      : source.endDate
+        ? "completed"
+        : "not-started");
 
+  const allowedStatuses = [
+    "not-started",
+    "in-progress",
+    "completed",
+    "discontinued",
+    "present",
+  ];
+
+  if (!allowedStatuses.includes(status)) {
+    throw createServiceError("Invalid timeline status.");
+  }
+
+  const isActive = ["in-progress", "present"].includes(status);
+  const isTerminal = ["completed", "discontinued"].includes(status);
   const startDate = normalizeDate(
     source.startDate,
     "Timeline start date",
     true
   );
 
-  const endDate = isOngoing
-    ? null
-    : normalizeDate(source.endDate, "Timeline end date", true);
+  const endDate = isTerminal
+    ? normalizeDate(source.endDate, "Timeline end date", true)
+    : null;
 
   if (endDate && endDate < startDate) {
     throw createServiceError(
@@ -1204,29 +1230,38 @@ const normalizeTimeline = (timeline, existingItem = null) => {
     );
   }
 
+  let progressPercentage = null;
+  if (status === "not-started") {
+    progressPercentage = 0;
+  } else if (status === "completed") {
+    progressPercentage = 100;
+  } else if (
+    source.progressPercentage !== undefined &&
+    source.progressPercentage !== null &&
+    source.progressPercentage !== ""
+  ) {
+    progressPercentage = Number(source.progressPercentage);
+    if (
+      !Number.isFinite(progressPercentage) ||
+      progressPercentage < 0 ||
+      progressPercentage > 100
+    ) {
+      throw createServiceError(
+        "Timeline progress must be a number between 0 and 100."
+      );
+    }
+  }
+
   return {
     enabled: true,
     startDate,
     endDate,
-    isOngoing,
-    startLabel: normalizeString(
-      source.startLabel,
-      "Timeline start label",
-      100,
-      false
-    ),
-    endLabel: normalizeString(
-      source.endLabel,
-      "Timeline end label",
-      100,
-      false
-    ),
-    description: normalizeString(
-      source.description,
-      "Timeline description",
-      1000,
-      false
-    ),
+    status,
+    progressPercentage,
+    isOngoing: isActive,
+    startLabel,
+    endLabel,
+    description,
   };
 };
 

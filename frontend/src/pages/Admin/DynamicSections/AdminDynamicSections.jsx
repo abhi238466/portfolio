@@ -80,8 +80,10 @@ const EMPTY_TIMELINE = {
   enabled: false,
   startDate: "",
   endDate: "",
+  status: "not-started",
+  progressPercentage: 0,
   isOngoing: false,
-  startLabel: "Started",
+  startLabel: "Planned",
   endLabel: "Completed",
   description: "",
 };
@@ -192,13 +194,37 @@ const normalizeItemValues = (values) => {
   return {};
 };
 
+const normalizeTimeline = (timeline = {}) => {
+  const legacyTimeline = { ...EMPTY_TIMELINE, ...(timeline || {}) };
+  const inferredStatus =
+    legacyTimeline.status ||
+    (legacyTimeline.isOngoing
+      ? "present"
+      : legacyTimeline.endDate
+        ? "completed"
+        : "not-started");
+
+  const isActive = ["in-progress", "present"].includes(inferredStatus);
+
+  return {
+    ...legacyTimeline,
+    status: inferredStatus,
+    isOngoing: isActive,
+    progressPercentage:
+      legacyTimeline.progressPercentage === null ||
+      legacyTimeline.progressPercentage === undefined
+        ? (inferredStatus === "completed" ? 100 : inferredStatus === "not-started" ? 0 : "")
+        : legacyTimeline.progressPercentage,
+  };
+};
+
 const normalizeItem = (item) => ({
   ...EMPTY_ITEM,
   ...(item || {}),
   values: normalizeItemValues(item?.values),
   links: safeArray(item?.links),
   media: safeArray(item?.media),
-  timeline: { ...EMPTY_TIMELINE, ...(item?.timeline || {}) },
+  timeline: normalizeTimeline(item?.timeline),
 });
 
 const formatDate = (value) => {
@@ -651,8 +677,29 @@ const DynamicSectionsAdmin = () => {
       return;
     }
 
+    const timelineStatus = itemDraft.timeline?.status || "not-started";
+    const timelineIsActive = ["in-progress", "present"].includes(timelineStatus);
+    const timelineIsTerminal = ["completed", "discontinued"].includes(timelineStatus);
     const timeline = itemDraft.timeline?.enabled
-      ? itemDraft.timeline
+      ? {
+          ...itemDraft.timeline,
+          status: timelineStatus,
+          isOngoing: timelineIsActive,
+          progressPercentage:
+            timelineStatus === "completed"
+              ? 100
+              : timelineStatus === "not-started"
+                ? 0
+                : itemDraft.timeline.progressPercentage === ""
+                  ? null
+                  : itemDraft.timeline.progressPercentage === null ||
+                      itemDraft.timeline.progressPercentage === undefined
+                    ? null
+                    : Number(itemDraft.timeline.progressPercentage),
+          endDate: timelineIsActive || timelineStatus === "not-started"
+            ? ""
+            : itemDraft.timeline.endDate,
+        }
       : { enabled: false };
 
     if (timeline.enabled) {
@@ -661,16 +708,26 @@ const DynamicSectionsAdmin = () => {
         return;
       }
 
-      if (!timeline.isOngoing && !timeline.endDate) {
-        setPageError("Timeline end date is required unless the item is ongoing.");
+      if (timelineIsTerminal && !timeline.endDate) {
+        setPageError("End date is required for Completed or Discontinued status.");
         return;
       }
 
       if (
-        !timeline.isOngoing &&
+        timeline.endDate &&
         timeline.endDate < timeline.startDate
       ) {
         setPageError("Timeline end date cannot be earlier than its start date.");
+        return;
+      }
+
+      if (
+        timeline.progressPercentage !== null &&
+        (!Number.isFinite(Number(timeline.progressPercentage)) ||
+          Number(timeline.progressPercentage) < 0 ||
+          Number(timeline.progressPercentage) > 100)
+      ) {
+        setPageError("Timeline progress must be between 0 and 100.");
         return;
       }
     }
@@ -1586,6 +1643,47 @@ const DynamicSectionsAdmin = () => {
                   <>
                     <div className="dynamic-admin__form-grid">
                       <label>
+                        Timeline status *
+                        <select
+                          value={itemDraft.timeline.status || "not-started"}
+                          onChange={(event) => {
+                            const status = event.target.value;
+                            const isActive = ["in-progress", "present"].includes(status);
+                            setItemDraft((current) => ({
+                              ...current,
+                              timeline: {
+                                ...current.timeline,
+                                status,
+                                isOngoing: isActive,
+                                endDate: isActive || status === "not-started"
+                                  ? ""
+                                  : current.timeline.endDate,
+                                progressPercentage:
+                                  status === "completed"
+                                    ? 100
+                                    : status === "not-started"
+                                      ? 0
+                                      : current.timeline.progressPercentage === 100
+                                        ? ""
+                                        : current.timeline.progressPercentage,
+                                endLabel:
+                                  status === "completed"
+                                    ? "Completed"
+                                    : status === "discontinued"
+                                      ? "Discontinued"
+                                      : current.timeline.endLabel,
+                              },
+                            }));
+                          }}
+                        >
+                          <option value="not-started">Not Started</option>
+                          <option value="in-progress">In Progress</option>
+                          <option value="completed">Completed</option>
+                          <option value="discontinued">Discontinued</option>
+                          <option value="present">Present</option>
+                        </select>
+                      </label>
+                      <label>
                         Start date *
                         <input
                           type="date"
@@ -1602,10 +1700,38 @@ const DynamicSectionsAdmin = () => {
                         <input
                           type="date"
                           value={toDateInputValue(itemDraft.timeline.endDate)}
-                          disabled={Boolean(itemDraft.timeline.isOngoing)}
+                          disabled={!["completed", "discontinued"].includes(itemDraft.timeline.status)}
                           onChange={(event) => setItemDraft((current) => ({
                             ...current,
                             timeline: { ...current.timeline, endDate: event.target.value },
+                          }))}
+                        />
+                        <small>Required only for Completed or Discontinued.</small>
+                      </label>
+                      <label>
+                        Progress percentage
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="1"
+                          value={
+                            itemDraft.timeline.status === "completed"
+                              ? 100
+                              : itemDraft.timeline.status === "not-started"
+                                ? 0
+                                : itemDraft.timeline.progressPercentage ?? ""
+                          }
+                          disabled={["completed", "not-started"].includes(itemDraft.timeline.status)}
+                          placeholder="Optional (0–100)"
+                          onChange={(event) => setItemDraft((current) => ({
+                            ...current,
+                            timeline: {
+                              ...current.timeline,
+                              progressPercentage: event.target.value === ""
+                                ? ""
+                                : Number(event.target.value),
+                            },
                           }))}
                         />
                       </label>
@@ -1617,7 +1743,7 @@ const DynamicSectionsAdmin = () => {
                             ...current,
                             timeline: { ...current.timeline, startLabel: event.target.value },
                           }))}
-                          maxLength={40}
+                          maxLength={100}
                         />
                       </label>
                       <label>
@@ -1628,8 +1754,8 @@ const DynamicSectionsAdmin = () => {
                             ...current,
                             timeline: { ...current.timeline, endLabel: event.target.value },
                           }))}
-                          maxLength={40}
-                          disabled={Boolean(itemDraft.timeline.isOngoing)}
+                          maxLength={100}
+                          disabled={!["completed", "discontinued"].includes(itemDraft.timeline.status)}
                         />
                       </label>
                       <label className="full">
@@ -1641,25 +1767,10 @@ const DynamicSectionsAdmin = () => {
                             ...current,
                             timeline: { ...current.timeline, description: event.target.value },
                           }))}
-                          maxLength={500}
+                          maxLength={1000}
                         />
                       </label>
                     </div>
-                    <label className="dynamic-admin__switch">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(itemDraft.timeline.isOngoing)}
-                        onChange={(event) => setItemDraft((current) => ({
-                          ...current,
-                          timeline: {
-                            ...current.timeline,
-                            isOngoing: event.target.checked,
-                            endDate: event.target.checked ? "" : current.timeline.endDate,
-                          },
-                        }))}
-                      />
-                      This is ongoing (Present)
-                    </label>
                     {itemDraft.timeline.startDate ? (
                       <DynamicTimeline
                         timeline={itemDraft.timeline}
