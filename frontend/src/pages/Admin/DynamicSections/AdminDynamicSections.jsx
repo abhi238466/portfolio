@@ -1806,20 +1806,20 @@ const DynamicSectionsAdmin = () => {
             <div className="dynamic-admin__modal-header">
               <div>
                 <span className="dynamic-admin__eyebrow">Public-style preview</span>
-                <h2 id="dynamic-item-preview-title">{itemDraft.title || "Untitled item"}</h2>
+                <h2 id="dynamic-item-preview-title" style={{ minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", wordBreak: "normal", whiteSpace: "normal", boxSizing: "border-box" }}>{itemDraft.title || "Untitled item"}</h2>
                 <p>{selectedSection.title} · Preview only</p>
               </div>
               <button type="button" onClick={() => setPreviewOpen(false)} aria-label="Close preview">×</button>
             </div>
             <div
               className="dynamic-admin__preview-content"
-              style={{ minWidth: 0, maxWidth: "100%", boxSizing: "border-box" }}
+              style={{ minWidth: 0, width: "100%", maxWidth: "100%", boxSizing: "border-box", overflowX: "hidden" }}
             >
-              {itemDraft.subtitle ? <h3>{itemDraft.subtitle}</h3> : null}
+              {itemDraft.subtitle ? <h3 style={{ minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", wordBreak: "normal", whiteSpace: "normal", boxSizing: "border-box" }}>{itemDraft.subtitle}</h3> : null}
               {itemDraft.description ? (
                 <p
                   className="dynamic-admin__preview-text"
-                  style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", wordBreak: "normal", textAlign: "left", minWidth: 0, maxWidth: "100%" }}
+                  style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", wordBreak: "normal", textAlign: "justify", textJustify: "inter-word", minWidth: 0, width: "100%", maxWidth: "100%", boxSizing: "border-box", marginInline: 0 }}
                 >
                   {itemDraft.description}
                 </p>
@@ -1836,14 +1836,14 @@ const DynamicSectionsAdmin = () => {
                         href={value.url}
                         target="_blank"
                         rel="noreferrer"
-                        style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", wordBreak: "normal", textAlign: "left", minWidth: 0, maxWidth: "100%" }}
+                        style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", wordBreak: "normal", textAlign: "justify", textJustify: "inter-word", minWidth: 0, width: "100%", maxWidth: "100%", boxSizing: "border-box", marginInline: 0 }}
                       >
                         {value.label || value.url}
                       </a>
                     ) : field.type === "multiple-links" ? (
                       <div
                         className="dynamic-admin__preview-text"
-                        style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", wordBreak: "normal", textAlign: "left", minWidth: 0, maxWidth: "100%" }}
+                        style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", wordBreak: "normal", textAlign: "justify", textJustify: "inter-word", minWidth: 0, width: "100%", maxWidth: "100%", boxSizing: "border-box", marginInline: 0 }}
                       >
                         {value.map((link, index) => (
                           <a key={`${link.url}-${index}`} href={link.url} target="_blank" rel="noreferrer">
@@ -1864,7 +1864,7 @@ const DynamicSectionsAdmin = () => {
                     ) : (
                       <span
                         className="dynamic-admin__preview-text"
-                        style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", wordBreak: "normal", textAlign: "left", minWidth: 0, maxWidth: "100%" }}
+                        style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", wordBreak: "normal", textAlign: "justify", textJustify: "inter-word", minWidth: 0, width: "100%", maxWidth: "100%", boxSizing: "border-box", marginInline: 0 }}
                       >
                         {String(value)}
                       </span>
