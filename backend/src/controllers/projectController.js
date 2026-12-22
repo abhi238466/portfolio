@@ -44,13 +44,18 @@ const handleControllerError = (
   );
 
   const statusCode =
-    error?.statusCode || 500;
+    Number.isInteger(error?.statusCode) &&
+    error.statusCode >= 400 &&
+    error.statusCode < 600
+      ? error.statusCode
+      : 500;
 
   return res.status(statusCode).json({
     success: false,
     message:
-      error?.message ||
-      fallbackMessage,
+      statusCode < 500
+        ? error?.message || fallbackMessage
+        : fallbackMessage,
   });
 };
 

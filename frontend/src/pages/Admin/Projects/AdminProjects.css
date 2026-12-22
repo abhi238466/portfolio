@@ -2093,3 +2093,66 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+|--------------------------------------------------------------------------
+| RESPONSIVE SAFETY REFINEMENTS
+|--------------------------------------------------------------------------
+| These additions preserve the existing design, colors, spacing system,
+| and component styles while preventing narrow-screen overflow and
+| allowing long confirmation dialogs to remain accessible.
+*/
+
+@media (max-width: 600px) {
+  .admin-projects-dynamic-row {
+    grid-template-columns: 24px minmax(0, 1fr) 31px;
+    gap: 7px;
+    padding: 8px 9px;
+  }
+
+  .admin-projects-link-actions {
+    flex-wrap: wrap;
+  }
+
+  .admin-projects-link-actions .admin-projects-small-btn {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-projects-toast {
+    overflow-wrap: anywhere;
+  }
+
+  .admin-projects-modal-backdrop {
+    align-items: flex-start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .admin-projects-confirm-modal {
+    max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - 28px);
+    margin: auto 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 390px) {
+  .admin-projects-dynamic-row {
+    grid-template-columns: 22px minmax(0, 1fr) 31px;
+    gap: 6px;
+  }
+
+  .admin-project-card-controls {
+    align-items: stretch;
+  }
+
+  .admin-project-control-btn {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

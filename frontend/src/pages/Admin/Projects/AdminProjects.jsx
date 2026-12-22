@@ -343,6 +343,46 @@ const AdminProjects = () => {
     visible: true,
   });
 
+  const imagePreviewUrlsRef =
+    useRef(new Set());
+
+  const toastTimeoutRef =
+    useRef(null);
+
+  const clearImagePreviews = () => {
+    imagePreviewUrlsRef.current.forEach(
+      (previewUrl) => {
+        URL.revokeObjectURL(
+          previewUrl
+        );
+      }
+    );
+
+    imagePreviewUrlsRef.current.clear();
+
+    setImagePreviews([]);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current) {
+        window.clearTimeout(
+          toastTimeoutRef.current
+        );
+      }
+
+      imagePreviewUrlsRef.current.forEach(
+        (previewUrl) => {
+          URL.revokeObjectURL(
+            previewUrl
+          );
+        }
+      );
+
+      imagePreviewUrlsRef.current.clear();
+    };
+  }, []);
+
   /*
    * ================================================================
    * TOAST
@@ -359,12 +399,20 @@ const AdminProjects = () => {
         message,
       });
 
-      window.setTimeout(
-        () => {
-          setToast(null);
-        },
-        4000
-      );
+      if (toastTimeoutRef.current) {
+        window.clearTimeout(
+          toastTimeoutRef.current
+        );
+      }
+
+      toastTimeoutRef.current =
+        window.setTimeout(
+          () => {
+            setToast(null);
+            toastTimeoutRef.current = null;
+          },
+          4000
+        );
     },
     []
   );
@@ -877,10 +925,22 @@ const AdminProjects = () => {
             file
           );
 
+        imagePreviewUrlsRef.current.add(
+          objectUrl
+        );
+
         const image =
           new Image();
 
         image.onload = () => {
+          if (
+            !imagePreviewUrlsRef.current.has(
+              objectUrl
+            )
+          ) {
+            return;
+          }
+
           setImagePreviews(
             (previous) => [
               ...previous,
@@ -909,6 +969,10 @@ const AdminProjects = () => {
             objectUrl
           );
 
+          imagePreviewUrlsRef.current.delete(
+            objectUrl
+          );
+
           showToast(
             "error",
             `${file.name}: unable to read image.`
@@ -928,29 +992,30 @@ const AdminProjects = () => {
   const removeImagePreview = (
     tempId
   ) => {
+    const target =
+      imagePreviews.find(
+        (item) =>
+          item.tempId ===
+          tempId
+      );
+
+    if (target?.previewUrl) {
+      URL.revokeObjectURL(
+        target.previewUrl
+      );
+
+      imagePreviewUrlsRef.current.delete(
+        target.previewUrl
+      );
+    }
+
     setImagePreviews(
-      (previous) => {
-        const target =
-          previous.find(
-            (item) =>
-              item.tempId ===
-              tempId
-          );
-
-        if (
-          target?.previewUrl
-        ) {
-          URL.revokeObjectURL(
-            target.previewUrl
-          );
-        }
-
-        return previous.filter(
+      (previous) =>
+        previous.filter(
           (item) =>
             item.tempId !==
             tempId
-        );
-      }
+        )
     );
 
     setDirty(true);
@@ -1126,22 +1191,6 @@ const AdminProjects = () => {
    * ================================================================
    */
 
-  useEffect(() => {
-    return () => {
-      imagePreviews.forEach(
-        (item) => {
-          if (
-            item.previewUrl
-          ) {
-            URL.revokeObjectURL(
-              item.previewUrl
-            );
-          }
-        }
-      );
-    };
-  }, [imagePreviews]);
-
   /*
    * ================================================================
    * VALIDATION
@@ -1293,6 +1342,8 @@ const AdminProjects = () => {
         return;
       }
 
+      const uploadedImageTempIds = [];
+
       for (
         const imagePreview
         of imagePreviews
@@ -1328,15 +1379,27 @@ const AdminProjects = () => {
                 `Unable to upload ${imagePreview.file.name}.`
             );
           }
-        } catch (error) {
-          throw new Error(
-            `${imagePreview.file.name}: ${getErrorMessage(
-              error,
-              "Unable to upload project image."
-            )}`
+
+          uploadedImageTempIds.push(
+            imagePreview.tempId
           );
+        } catch (error) {
+          const uploadError =
+            new Error(
+              `${imagePreview.file.name}: ${getErrorMessage(
+                error,
+                "Unable to upload project image."
+              )}`
+            );
+
+          uploadError.uploadedImageTempIds =
+            uploadedImageTempIds;
+
+          throw uploadError;
         }
       }
+
+      return uploadedImageTempIds;
     };
 
   /*
@@ -1561,11 +1624,44 @@ const AdminProjects = () => {
             )}`
           );
 
-          setImagePreviews(
-            []
+          const uploadedImageTempIds =
+            new Set(
+              imageUploadError.uploadedImageTempIds || []
+            );
+
+          imagePreviews.forEach(
+            (imagePreview) => {
+              if (
+                uploadedImageTempIds.has(
+                  imagePreview.tempId
+                ) &&
+                imagePreview.previewUrl
+              ) {
+                URL.revokeObjectURL(
+                  imagePreview.previewUrl
+                );
+
+                imagePreviewUrlsRef.current.delete(
+                  imagePreview.previewUrl
+                );
+              }
+            }
           );
 
-          setDirty(false);
+          setImagePreviews(
+            (previous) =>
+              previous.filter(
+                (imagePreview) =>
+                  !uploadedImageTempIds.has(
+                    imagePreview.tempId
+                  )
+              )
+          );
+
+          setDirty(
+            imagePreviews.length >
+              uploadedImageTempIds.size
+          );
 
           await fetchProjects();
 
@@ -1590,9 +1686,7 @@ const AdminProjects = () => {
         createEmptyForm()
       );
 
-      setImagePreviews(
-        []
-      );
+      clearImagePreviews();
 
       setNewTechnology("");
 
@@ -1726,9 +1820,7 @@ const AdminProjects = () => {
         createEmptyForm()
       );
 
-      setImagePreviews(
-        []
-      );
+      clearImagePreviews();
 
       setNewTechnology("");
 
@@ -1778,9 +1870,7 @@ const AdminProjects = () => {
             createEmptyForm()
           );
 
-          setImagePreviews(
-            []
-          );
+          clearImagePreviews();
 
           setDirty(false);
 
