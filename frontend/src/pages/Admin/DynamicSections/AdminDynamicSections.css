@@ -8,13 +8,16 @@
 */
 
 .dynamic-admin {
-  --da-text: var(--text-primary, #172033);
-  --da-muted: var(--text-secondary, #64748b);
-  --da-border: var(--border-color, #e2e8f0);
-  --da-surface: var(--card-bg, #ffffff);
-  --da-soft: var(--surface-secondary, #f8fafc);
-  --da-primary: var(--primary-color, #2563eb);
-  --da-danger: #dc2626;
+  /* Match the existing Admin Dashboard warm editorial theme. */
+  --da-page: #f5f1eb;
+  --da-text: #211e1c;
+  --da-muted: #6f6861;
+  --da-border: rgba(42, 35, 30, 0.09);
+  --da-surface: #fffdfa;
+  --da-soft: #faf7f2;
+  --da-primary: #ff6f5b;
+  --da-primary-hover: #e95d4b;
+  --da-danger: #c94f43;
   width: 100%;
   min-width: 0;
   color: var(--da-text);
@@ -96,11 +99,11 @@
 
 .dynamic-admin__primary {
   background: var(--da-primary);
-  color: #fff;
+  color: #fffdfa;
 }
 
 .dynamic-admin__primary:hover:not(:disabled) {
-  filter: brightness(0.94);
+  background: var(--da-primary-hover);
 }
 
 .dynamic-admin__secondary {
@@ -114,13 +117,13 @@
 }
 
 .dynamic-admin__danger {
-  border-color: rgba(220, 38, 38, 0.22);
+  border-color: rgba(201, 79, 67, 0.22);
   background: var(--da-surface);
   color: var(--da-danger);
 }
 
 .dynamic-admin__danger:hover:not(:disabled) {
-  background: rgba(220, 38, 38, 0.06);
+  background: rgba(201, 79, 67, 0.07);
 }
 
 .dynamic-admin__alert {
@@ -145,15 +148,15 @@
 }
 
 .dynamic-admin__alert--error {
-  border-color: rgba(220, 38, 38, 0.2);
-  background: rgba(220, 38, 38, 0.055);
-  color: #b91c1c;
+  border-color: rgba(201, 79, 67, 0.2);
+  background: rgba(201, 79, 67, 0.06);
+  color: #b8473d;
 }
 
 .dynamic-admin__alert--success {
-  border-color: rgba(22, 163, 74, 0.2);
-  background: rgba(22, 163, 74, 0.06);
-  color: #15803d;
+  border-color: rgba(88, 167, 122, 0.22);
+  background: rgba(88, 167, 122, 0.08);
+  color: #3f8b61;
 }
 
 .dynamic-admin__layout {
@@ -351,11 +354,11 @@
 }
 
 .dynamic-admin .is-on {
-  color: #15803d;
+  color: #3f8b61;
 }
 
 .dynamic-admin .is-off {
-  color: #b45309;
+  color: #a66b32;
 }
 
 .dynamic-admin__status-strip button {
@@ -554,7 +557,7 @@
   justify-content: center;
   overflow-y: auto;
   padding: clamp(0.5rem, 3vh, 2rem);
-  background: rgba(15, 23, 42, 0.62);
+  background: rgba(33, 30, 28, 0.58);
   overscroll-behavior: contain;
 }
 
@@ -655,7 +658,7 @@
 .dynamic-admin__generated-field select:focus,
 .dynamic-admin__generated-field textarea:focus {
   border-color: var(--da-primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  box-shadow: 0 0 0 3px rgba(255, 111, 91, 0.16);
 }
 
 .dynamic-admin__switches {
@@ -850,7 +853,7 @@
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.82);
+  background: rgba(33, 30, 28, 0.82);
   color: #fff;
   font-size: 0.9rem;
 }
