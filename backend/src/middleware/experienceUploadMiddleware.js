@@ -1,3 +1,4 @@
+
 const multer = require("multer");
 
 /*
@@ -75,6 +76,114 @@ const experienceDocumentFileFilter = (
 
 /*
 |--------------------------------------------------------------------------
+| EXPERIENCE DOCUMENT SIGNATURE VALIDATION
+|--------------------------------------------------------------------------
+|
+| MIME type is provided by the client and cannot
+| be trusted on its own.
+|
+| Validate the actual file buffer after Multer
+| has completed reading the uploaded file.
+|
+*/
+
+const hasValidExperienceDocumentSignature = (
+  file
+) => {
+  if (
+    !file ||
+    !Buffer.isBuffer(file.buffer)
+  ) {
+    return false;
+  }
+
+  const buffer = file.buffer;
+
+  switch (file.mimetype) {
+    case "image/jpeg":
+      return (
+        buffer.length >= 3 &&
+        buffer[0] === 0xff &&
+        buffer[1] === 0xd8 &&
+        buffer[2] === 0xff
+      );
+
+    case "image/png":
+      return (
+        buffer.length >= 8 &&
+        buffer.subarray(0, 8).equals(
+          Buffer.from([
+            0x89,
+            0x50,
+            0x4e,
+            0x47,
+            0x0d,
+            0x0a,
+            0x1a,
+            0x0a,
+          ])
+        )
+      );
+
+    case "image/webp":
+      return (
+        buffer.length >= 12 &&
+        buffer.toString("ascii", 0, 4) ===
+          "RIFF" &&
+        buffer.toString("ascii", 8, 12) ===
+          "WEBP"
+      );
+
+    case "application/pdf":
+      return (
+        buffer.length >= 5 &&
+        buffer.toString("ascii", 0, 5) ===
+          "%PDF-"
+      );
+
+    default:
+      return false;
+  }
+};
+
+/*
+|--------------------------------------------------------------------------
+| VALIDATE UPLOADED EXPERIENCE DOCUMENTS
+|--------------------------------------------------------------------------
+*/
+
+const validateExperienceDocumentSignatures = (
+  req,
+  res,
+  next
+) => {
+  const files = req.file
+    ? [req.file]
+    : Array.isArray(req.files)
+      ? req.files
+      : [];
+
+  for (const file of files) {
+    if (
+      !hasValidExperienceDocumentSignature(
+        file
+      )
+    ) {
+      const error = new Error(
+        "The uploaded experience document content does not match its file type."
+      );
+
+      error.statusCode = 400;
+
+      return next(error);
+    }
+  }
+
+  next();
+};
+
+/*
+|--------------------------------------------------------------------------
 | SINGLE EXPERIENCE DOCUMENT UPLOAD
 |--------------------------------------------------------------------------
 |
@@ -86,7 +195,7 @@ const experienceDocumentFileFilter = (
 |
 */
 
-const uploadExperienceDocument =
+const multerSingleExperienceDocument =
   multer({
     storage,
 
@@ -100,6 +209,28 @@ const uploadExperienceDocument =
     fileFilter:
       experienceDocumentFileFilter,
   }).single("document");
+
+const uploadExperienceDocument = (
+  req,
+  res,
+  next
+) => {
+  multerSingleExperienceDocument(
+    req,
+    res,
+    (error) => {
+      if (error) {
+        return next(error);
+      }
+
+      validateExperienceDocumentSignatures(
+        req,
+        res,
+        next
+      );
+    }
+  );
+};
 
 /*
 |--------------------------------------------------------------------------
@@ -121,7 +252,7 @@ const uploadExperienceDocument =
 const MAX_EXPERIENCE_DOCUMENTS_PER_REQUEST =
   10;
 
-const uploadExperienceDocuments =
+const multerMultipleExperienceDocuments =
   multer({
     storage,
 
@@ -139,6 +270,28 @@ const uploadExperienceDocuments =
     "documents",
     MAX_EXPERIENCE_DOCUMENTS_PER_REQUEST
   );
+
+const uploadExperienceDocuments = (
+  req,
+  res,
+  next
+) => {
+  multerMultipleExperienceDocuments(
+    req,
+    res,
+    (error) => {
+      if (error) {
+        return next(error);
+      }
+
+      validateExperienceDocumentSignatures(
+        req,
+        res,
+        next
+      );
+    }
+  );
+};
 
 /*
 |--------------------------------------------------------------------------

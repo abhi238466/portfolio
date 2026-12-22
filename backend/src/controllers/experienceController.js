@@ -53,6 +53,51 @@ const handleControllerError = (
 
 /*
 |--------------------------------------------------------------------------
+| HELPER: CONFIRM CLOUDINARY EXPERIENCE DOCUMENT DELETION
+|--------------------------------------------------------------------------
+|
+| Cloudinary "not found" is treated as success so a partially completed
+| deletion can safely be retried without losing MongoDB metadata.
+|
+*/
+
+const deleteExperienceDocumentFromCloudinary = async (
+  document
+) => {
+  if (!document?.publicId) {
+    const error = new Error(
+      "Experience document Cloudinary public ID is missing."
+    );
+
+    error.statusCode = 500;
+
+    throw error;
+  }
+
+  const result =
+    await deleteCloudinaryExperienceDocument(
+      document.publicId,
+      document.resourceType || "raw"
+    );
+
+  if (
+    !result ||
+    !["ok", "not found"].includes(result.result)
+  ) {
+    const error = new Error(
+      `Cloudinary could not confirm deletion of experience document ${document.publicId}.`
+    );
+
+    error.statusCode = 502;
+
+    throw error;
+  }
+
+  return result;
+};
+
+/*
+|--------------------------------------------------------------------------
 | GET ALL EXPERIENCES - ADMIN
 |--------------------------------------------------------------------------
 |
@@ -278,47 +323,53 @@ const deleteExperienceController =
     res
   ) => {
     try {
-      const deletedExperience =
-        await deleteExperience(
+      /*
+      |--------------------------------------------------------------------------
+      | FETCH EXPERIENCE BEFORE DELETION
+      |--------------------------------------------------------------------------
+      |
+      | Keep MongoDB metadata until every associated Cloudinary asset
+      | has been confirmed deleted. If any deletion fails, the record
+      | remains available so the operation can be retried.
+      |
+      */
+
+      const experience =
+        await getExperienceById(
           req.params.experienceId
         );
+
+      const documents =
+        Array.isArray(experience.documents)
+          ? experience.documents
+          : [];
 
       /*
       |--------------------------------------------------------------------------
       | DELETE ASSOCIATED CLOUDINARY DOCUMENTS
       |--------------------------------------------------------------------------
+      |
+      | If a later asset fails, earlier successful deletions are safe
+      | to retry because "not found" is treated as an idempotent success.
+      |
       */
 
-      if (
-        Array.isArray(
-          deletedExperience?.documents
-        ) &&
-        deletedExperience.documents.length >
-          0
-      ) {
-        for (
-          const document
-          of deletedExperience.documents
-        ) {
-          if (
-            document?.publicId
-          ) {
-            try {
-              await deleteCloudinaryExperienceDocument(
-                document.publicId,
-                document.resourceType
-              );
-            } catch (
-              cloudinaryError
-            ) {
-              console.error(
-                `Unable to delete experience document ${document.publicId} from Cloudinary.`,
-                cloudinaryError
-              );
-            }
-          }
-        }
+      for (const document of documents) {
+        await deleteExperienceDocumentFromCloudinary(
+          document
+        );
       }
+
+      /*
+      |--------------------------------------------------------------------------
+      | DELETE MONGODB EXPERIENCE RECORD
+      |--------------------------------------------------------------------------
+      */
+
+      const deletedExperience =
+        await deleteExperience(
+          req.params.experienceId
+        );
 
       return res.status(200).json({
         success: true,
@@ -460,35 +511,59 @@ const deleteExperienceDocumentController =
     res
   ) => {
     try {
+      /*
+      |--------------------------------------------------------------------------
+      | FETCH DOCUMENT METADATA WITHOUT REMOVING IT
+      |--------------------------------------------------------------------------
+      */
+
+      const experience =
+        await getExperienceById(
+          req.params.experienceId
+        );
+
+      const document =
+        experience.documents.find(
+          (item) =>
+            String(item._id) ===
+            String(req.params.documentId)
+        );
+
+      if (!document) {
+        return res.status(404).json({
+          success: false,
+
+          message:
+            "Experience document not found. 📄",
+        });
+      }
+
+      /*
+      |--------------------------------------------------------------------------
+      | DELETE CLOUDINARY ASSET FIRST
+      |--------------------------------------------------------------------------
+      |
+      | If Cloudinary fails, MongoDB metadata remains intact.
+      | If the following MongoDB save fails, retrying is safe because
+      | Cloudinary "not found" is treated as successful deletion.
+      |
+      */
+
+      await deleteExperienceDocumentFromCloudinary(
+        document
+      );
+
+      /*
+      |--------------------------------------------------------------------------
+      | REMOVE DOCUMENT METADATA FROM MONGODB
+      |--------------------------------------------------------------------------
+      */
+
       const result =
         await deleteExperienceDocument(
           req.params.experienceId,
           req.params.documentId
         );
-
-      /*
-      |--------------------------------------------------------------------------
-      | DELETE FROM CLOUDINARY
-      |--------------------------------------------------------------------------
-      */
-
-      if (
-        result?.deletedDocument?.publicId
-      ) {
-        try {
-          await deleteCloudinaryExperienceDocument(
-            result.deletedDocument.publicId,
-            result.deletedDocument.resourceType
-          );
-        } catch (
-          cloudinaryError
-        ) {
-          console.error(
-            `Unable to delete experience document ${result.deletedDocument.publicId} from Cloudinary.`,
-            cloudinaryError
-          );
-        }
-      }
 
       return res.status(200).json({
         success: true,

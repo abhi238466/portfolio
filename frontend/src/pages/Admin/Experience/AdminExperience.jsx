@@ -270,6 +270,193 @@ const experienceToForm = (
 
 /*
 |--------------------------------------------------------------------------
+| EXPERIENCE TIMELINE DATA
+|--------------------------------------------------------------------------
+|
+| Builds compact month/year milestones from the saved experience dates.
+| Completed 12-month periods are represented as Year 1, Year 2, etc.
+| Remaining months are displayed individually.
+|
+*/
+
+const buildExperienceTimeline = (
+    experience
+) => {
+    if (
+        !experience ||
+        !experience.startDate
+    ) {
+        return [];
+    }
+
+    const parseMonthDate = (
+        value
+    ) => {
+        if (!value) {
+            return null;
+        }
+
+        const dateText =
+            String(value);
+
+        const match =
+            dateText.match(
+                /^(\d{4})-(\d{2})/
+            );
+
+        if (match) {
+            return new Date(
+                Number(match[1]),
+                Number(match[2]) - 1,
+                1
+            );
+        }
+
+        const parsedDate =
+            new Date(value);
+
+        if (
+            Number.isNaN(
+                parsedDate.getTime()
+            )
+        ) {
+            return null;
+        }
+
+        return new Date(
+            parsedDate.getFullYear(),
+            parsedDate.getMonth(),
+            1
+        );
+    };
+
+    const startDate =
+        parseMonthDate(
+            experience.startDate
+        );
+
+    const endDate =
+        experience.currentlyWorking
+            ? new Date(
+                new Date().getFullYear(),
+                new Date().getMonth(),
+                1
+            )
+            : parseMonthDate(
+                experience.endDate
+            );
+
+    if (
+        !startDate ||
+        !endDate ||
+        endDate < startDate
+    ) {
+        return [];
+    }
+
+    const totalMonths =
+        (
+            endDate.getFullYear() -
+            startDate.getFullYear()
+        ) * 12 +
+        (
+            endDate.getMonth() -
+            startDate.getMonth()
+        );
+
+    const timeline = [];
+
+    const createMonthDate = (
+        monthOffset
+    ) => new Date(
+        startDate.getFullYear(),
+        startDate.getMonth() + monthOffset,
+        1
+    );
+
+    const formatMonth = (
+        date
+    ) => date.toLocaleString(
+        "en-US",
+        {
+            month: "short",
+        }
+    );
+
+    if (totalMonths < 12) {
+        for (
+            let monthOffset = 0;
+            monthOffset <= totalMonths;
+            monthOffset += 1
+        ) {
+            const date =
+                createMonthDate(
+                    monthOffset
+                );
+
+            timeline.push({
+                key: `month-${date.getFullYear()}-${date.getMonth()}`,
+                label: formatMonth(date),
+                year: String(
+                    date.getFullYear()
+                ),
+                type: "month",
+            });
+        }
+
+        return timeline;
+    }
+
+    const completedYears =
+        Math.floor(
+            totalMonths / 12
+        );
+
+    for (
+        let yearIndex = 0;
+        yearIndex < completedYears;
+        yearIndex += 1
+    ) {
+        const date =
+            createMonthDate(
+                yearIndex * 12
+            );
+
+        timeline.push({
+            key: `year-${yearIndex + 1}-${date.getFullYear()}`,
+            label: `Year ${yearIndex + 1}`,
+            year: String(
+                date.getFullYear()
+            ),
+            type: "year",
+        });
+    }
+
+    for (
+        let monthOffset = completedYears * 12;
+        monthOffset <= totalMonths;
+        monthOffset += 1
+    ) {
+        const date =
+            createMonthDate(
+                monthOffset
+            );
+
+        timeline.push({
+            key: `month-${date.getFullYear()}-${date.getMonth()}`,
+            label: formatMonth(date),
+            year: String(
+                date.getFullYear()
+            ),
+            type: "month",
+        });
+    }
+
+    return timeline;
+};
+
+/*
+|--------------------------------------------------------------------------
 | MAIN COMPONENT
 |--------------------------------------------------------------------------
 */
@@ -4650,6 +4837,70 @@ const AdminExperience =
                                                             </>
                                                         )}
                                                     </div>
+
+                                                    {(() => {
+                                                        const timeline =
+                                                            buildExperienceTimeline(
+                                                                experience
+                                                            );
+
+                                                        if (
+                                                            timeline.length === 0
+                                                        ) {
+                                                            return null;
+                                                        }
+
+                                                        return (
+                                                            <div
+                                                                className="admin-experience__timeline"
+                                                                aria-label="Experience timeline"
+                                                            >
+                                                                <div className="admin-experience__timeline-heading">
+                                                                    <span>
+                                                                        Experience Timeline
+                                                                    </span>
+
+                                                                    <span className="admin-experience__timeline-range">
+                                                                        {experience.currentlyWorking
+                                                                            ? "Ongoing"
+                                                                            : "Completed"}
+                                                                    </span>
+                                                                </div>
+
+                                                                <div className="admin-experience__timeline-scroll">
+                                                                    <div className="admin-experience__timeline-track">
+                                                                        {timeline.map(
+                                                                            (
+                                                                                milestone
+                                                                            ) => (
+                                                                                <div
+                                                                                    className={`admin-experience__timeline-item admin-experience__timeline-item--${milestone.type}`}
+                                                                                    key={milestone.key}
+                                                                                >
+                                                                                    <span
+                                                                                        className="admin-experience__timeline-dot"
+                                                                                        aria-hidden="true"
+                                                                                    />
+
+                                                                                    <span className="admin-experience__timeline-label">
+                                                                                        {
+                                                                                            milestone.label
+                                                                                        }
+                                                                                    </span>
+
+                                                                                    <span className="admin-experience__timeline-year">
+                                                                                        {
+                                                                                            milestone.year
+                                                                                        }
+                                                                                    </span>
+                                                                                </div>
+                                                                            )
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        );
+                                                    })()}
                                                 </div>
 
                                                 {/* =================================================
@@ -4712,6 +4963,7 @@ const AdminExperience =
                       ================================================= */}
 
                                             <div
+                                                className="admin-experience__card-detail-grid"
                                                 style={{
                                                     display:
                                                         "grid",
@@ -4933,6 +5185,7 @@ const AdminExperience =
                       ================================================= */}
 
                                             <div
+                                                className="admin-experience__card-tag-grid"
                                                 style={{
                                                     display:
                                                         "grid",

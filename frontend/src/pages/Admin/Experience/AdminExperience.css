@@ -2735,6 +2735,60 @@
 
 /*
 |--------------------------------------------------------------------------
+| EXPERIENCE CARD GRID RESPONSIVENESS
+|--------------------------------------------------------------------------
+*/
+
+@media (max-width: 600px) {
+  .admin-experience__card-detail-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+
+    gap: 8px !important;
+
+    margin-top: 14px !important;
+  }
+
+  .admin-experience__card-tag-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+
+    gap: 13px !important;
+  }
+
+  .admin-experience__timeline {
+    margin-top: 14px;
+
+    padding: 11px 10px 9px;
+  }
+
+  .admin-experience__timeline-item {
+    flex-basis: 68px;
+  }
+
+  .admin-experience__timeline-item--year {
+    flex-basis: 86px;
+  }
+}
+
+@media (max-width: 380px) {
+  .admin-experience__timeline-heading {
+    align-items: flex-start;
+
+    flex-direction: column;
+
+    gap: 4px;
+  }
+
+  .admin-experience__timeline-item {
+    flex-basis: 62px;
+  }
+
+  .admin-experience__timeline-item--year {
+    flex-basis: 80px;
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
 | VERY SMALL DEVICES
 |--------------------------------------------------------------------------
 */
@@ -2797,6 +2851,203 @@
     transition-duration:
       0.01ms !important;
   }
+}
+
+/*
+|--------------------------------------------------------------------------
+| EXPERIENCE TIMELINE
+|--------------------------------------------------------------------------
+*/
+
+.admin-experience__timeline {
+  min-width: 0;
+
+  margin-top: 17px;
+
+  padding: 13px 14px 12px;
+
+  border: 1px solid var(--experience-border);
+
+  border-radius: 13px;
+
+  background: var(--experience-surface-soft);
+}
+
+.admin-experience__timeline-heading {
+  display: flex;
+
+  align-items: center;
+
+  justify-content: space-between;
+
+  gap: 10px;
+
+  margin-bottom: 13px;
+
+  color: var(--experience-text-soft);
+
+  font-size: 10px;
+
+  font-weight: 900;
+
+  letter-spacing: 0.07em;
+
+  text-transform: uppercase;
+}
+
+.admin-experience__timeline-range {
+  color: var(--experience-success-dark);
+
+  font-size: 9px;
+
+  letter-spacing: 0.04em;
+}
+
+.admin-experience__timeline-scroll {
+  width: 100%;
+
+  overflow-x: auto;
+
+  overflow-y: hidden;
+
+  padding: 2px 0 7px;
+
+  scrollbar-width: thin;
+
+  scrollbar-color: var(--experience-success) transparent;
+
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-experience__timeline-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+
+.admin-experience__timeline-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.admin-experience__timeline-scroll::-webkit-scrollbar-thumb {
+  border-radius: 99px;
+
+  background: var(--experience-success);
+}
+
+.admin-experience__timeline-track {
+  position: relative;
+
+  display: flex;
+
+  align-items: flex-start;
+
+  width: max-content;
+
+  min-width: 100%;
+
+  padding: 0 7px;
+
+  isolation: isolate;
+}
+
+.admin-experience__timeline-track::before {
+  position: absolute;
+
+  top: 7px;
+
+  right: 18px;
+
+  left: 18px;
+
+  z-index: -1;
+
+  height: 2px;
+
+  background: var(--experience-success);
+
+  content: "";
+}
+
+.admin-experience__timeline-item {
+  position: relative;
+
+  display: flex;
+
+  flex: 0 0 76px;
+
+  flex-direction: column;
+
+  align-items: center;
+
+  min-width: 0;
+
+  text-align: center;
+}
+
+.admin-experience__timeline-item--year {
+  flex-basis: 94px;
+}
+
+.admin-experience__timeline-dot {
+  display: block;
+
+  width: 15px;
+
+  height: 15px;
+
+  flex: 0 0 15px;
+
+  border: 3px solid var(--experience-surface-soft);
+
+  border-radius: 50%;
+
+  background: var(--experience-success);
+
+  box-shadow: 0 0 0 1px var(--experience-success);
+}
+
+.admin-experience__timeline-label {
+  display: block;
+
+  max-width: 100%;
+
+  margin-top: 7px;
+
+  color: var(--experience-text);
+
+  font-size: 10px;
+
+  font-weight: 900;
+
+  line-height: 1.25;
+
+  white-space: nowrap;
+}
+
+.admin-experience__timeline-year {
+  display: block;
+
+  margin-top: 3px;
+
+  color: var(--experience-muted);
+
+  font-size: 9px;
+
+  font-weight: 700;
+
+  line-height: 1.2;
+
+  white-space: nowrap;
+}
+
+/*
+|--------------------------------------------------------------------------
+| ADMIN CARD GRID RESPONSIVENESS
+|--------------------------------------------------------------------------
+*/
+
+.admin-experience__card-detail-grid,
+.admin-experience__card-tag-grid {
+  min-width: 0;
 }
 
 /*
