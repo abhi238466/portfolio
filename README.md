@@ -71,11 +71,11 @@ every content update.
   -----------------------------------------------------------------------------------------------------
   Resource                            Link
   ----------------------------------- -----------------------------------------------------------------
-  Live Portfolio                      **Add your confirmed production Vercel URL here**
+  Live Portfolio                      https://abhishek-portfolio-pearl-theta.vercel.app/
 
   GitHub Repository                   [abhi238466/portfolio](https://github.com/abhi238466/portfolio)
 
-  Backend API                         **Add your confirmed production backend URL here**
+ 
   -----------------------------------------------------------------------------------------------------
 
 > The production URLs are intentionally left as placeholders rather than
