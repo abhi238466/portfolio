@@ -1056,8 +1056,10 @@
   display: block;
   width: 100%;
   min-width: 0;
-  padding-top: 0.15rem;
-  margin: 0 0 clamp(1.25rem, 2.5vw, 2rem);
+  /* Give the top navigation a real breathing area instead of pinning it
+     against the browser viewport edge. */
+  padding-top: clamp(1.25rem, 2.2vw, 2rem);
+  margin: 0 0 clamp(1.5rem, 2.8vw, 2.25rem);
 }
 
 .dynamic-admin__page-heading {
@@ -1067,13 +1069,19 @@
   flex-direction: column;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.1rem 11rem 0;
+  padding: 0.25rem 12rem 0;
   text-align: center;
 }
 
 .dynamic-admin__back-button {
-  align-self: flex-start;
-  margin: 0 0 0.25rem;
+  position: absolute;
+  top: clamp(1.25rem, 2.2vw, 2rem);
+  left: 0;
+  align-self: auto;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.65rem 1rem;
+  border-radius: 0.7rem;
 }
 
 .dynamic-admin__eyebrow {
@@ -1096,10 +1104,12 @@
 
 .dynamic-admin__page-header > .dynamic-admin__primary {
   position: absolute;
-  top: 0;
-  right: 0;
+  /* Align the action with the back button's visual row, not the header edge. */
+  top: clamp(1.5rem, 2.4vw, 2rem);
+  right: clamp(1rem, 1.8vw, 1.5rem);
   z-index: 1;
   min-height: 2.75rem;
+  padding-inline: 1.1rem;
   white-space: nowrap;
 }
 
@@ -1117,16 +1127,27 @@
 }
 
 @media (max-width: 760px) {
+  .dynamic-admin__page-header {
+    padding-top: 0;
+  }
+
   .dynamic-admin__page-heading {
-    padding-right: 0;
-    padding-left: 0;
+    padding: 3.75rem 0 0;
+  }
+
+  .dynamic-admin__back-button {
+    position: static;
+    align-self: flex-start;
+    min-height: 2.6rem;
+    margin: 0;
   }
 
   .dynamic-admin__page-header > .dynamic-admin__primary {
     position: static;
     display: flex;
     width: fit-content;
-    max-width: 100%;
+    max-width: min(100%, 22rem);
+    min-height: 2.75rem;
     margin: 0.9rem auto 0;
   }
 }
@@ -1138,11 +1159,12 @@
 
   .dynamic-admin__page-heading {
     gap: 0.45rem;
+    padding-top: 3.45rem;
   }
 
   .dynamic-admin__back-button {
     align-self: flex-start;
-    min-height: 2.25rem;
+    min-height: 2.5rem;
   }
 
   .dynamic-admin__page-heading h1 {
@@ -1158,3 +1180,352 @@
   }
 }
 
+
+/* --------------------------------------------------------------------------
+   Complete styles for the current AdminDynamicSections.jsx interactions
+   -------------------------------------------------------------------------- */
+
+/* Inline application feedback. These are in-page UI messages, not browser
+   alert dialogs. Keep them readable and usable on narrow screens. */
+.dynamic-admin__alert {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  box-shadow: 0 3px 12px rgba(33, 30, 28, 0.035);
+}
+
+.dynamic-admin__alert button {
+  display: grid;
+  width: 1.7rem;
+  height: 1.7rem;
+  place-items: center;
+  margin: -0.2rem -0.25rem 0 0;
+  border-radius: 0.4rem;
+  line-height: 1;
+}
+
+.dynamic-admin__alert button:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.dynamic-admin__alert--error {
+  color: #a9362d;
+}
+
+.dynamic-admin__alert--success {
+  color: #287448;
+}
+
+/* Configurable checkbox option groups. */
+.dynamic-admin__option-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.45rem 0.8rem;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--da-border);
+  border-radius: 0.6rem;
+  background: var(--da-soft);
+}
+
+.dynamic-admin__option-group .dynamic-admin__checkbox-control {
+  min-height: 2rem;
+  padding: 0.2rem 0.35rem;
+  border-radius: 0.35rem;
+}
+
+/* Label + URL editor for single and multiple link fields. */
+.dynamic-admin__link-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.dynamic-admin__link-editor input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.45rem;
+  padding: 0.58rem 0.7rem;
+  border: 1px solid var(--da-border);
+  border-radius: 0.5rem;
+  outline: none;
+  background: var(--da-surface);
+  color: var(--da-text);
+  font-size: 0.8rem;
+}
+
+.dynamic-admin__link-editor input:focus {
+  border-color: var(--da-primary);
+  box-shadow: 0 0 0 3px rgba(255, 111, 91, 0.14);
+}
+
+.dynamic-admin__link-editor button {
+  white-space: nowrap;
+}
+
+/* Preview modal: closer to a clean public content card. */
+.dynamic-admin__preview-modal {
+  width: min(100%, 980px);
+}
+
+.dynamic-admin__preview-content {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  color: var(--da-text);
+}
+
+.dynamic-admin__preview-content > h3 {
+  margin: 0;
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-admin__preview-content > p {
+  margin: 0;
+  color: var(--da-muted);
+  font-size: 0.9rem;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-admin__preview-field {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--da-border);
+}
+
+.dynamic-admin__preview-field > strong {
+  color: var(--da-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.dynamic-admin__preview-field > span,
+.dynamic-admin__preview-field > a,
+.dynamic-admin__preview-field > div {
+  min-width: 0;
+  color: var(--da-text);
+  font-size: 0.88rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-admin__preview-field a {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--da-primary-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dynamic-admin__preview-field > div:not(.dynamic-admin__preview-images) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 1rem;
+}
+
+.dynamic-admin__preview-field > img {
+  display: block;
+  width: min(100%, 520px);
+  max-height: 360px;
+  border: 1px solid var(--da-border);
+  border-radius: 0.75rem;
+  object-fit: contain;
+  background: var(--da-soft);
+}
+
+.dynamic-admin__preview-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.dynamic-admin__preview-images img {
+  display: block;
+  width: 100%;
+  height: 170px;
+  border: 1px solid var(--da-border);
+  border-radius: 0.65rem;
+  object-fit: cover;
+  background: var(--da-soft);
+}
+
+/* Missing/unavailable media should remain visible without breaking layout. */
+.dynamic-admin__media-missing {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 76px;
+  place-items: center;
+  padding: 0.35rem;
+  color: var(--da-muted);
+  font-size: 0.65rem;
+  text-align: center;
+}
+
+/* In-app destructive-action confirmation dialog. */
+.dynamic-admin__confirm-dialog {
+  align-self: center;
+  width: min(100%, 440px);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: clamp(1rem, 3vw, 1.4rem);
+  border: 1px solid var(--da-border);
+  border-radius: 0.9rem;
+  background: var(--da-surface);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
+}
+
+.dynamic-admin__confirm-dialog h2 {
+  margin: 0;
+  color: var(--da-text);
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+
+.dynamic-admin__confirm-dialog p {
+  margin: 0.65rem 0 1.1rem;
+  color: var(--da-muted);
+  font-size: 0.86rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-admin__confirm-dialog .dynamic-admin__modal-actions {
+  padding-top: 0.9rem;
+}
+
+/* Consistent keyboard focus for every form control. */
+.dynamic-admin input:focus-visible,
+.dynamic-admin select:focus-visible,
+.dynamic-admin textarea:focus-visible {
+  outline: 2px solid var(--da-primary);
+  outline-offset: 2px;
+}
+
+.dynamic-admin__item-actions button:hover:not(:disabled),
+.dynamic-admin__section-order button:hover:not(:disabled),
+.dynamic-admin__item-order button:hover:not(:disabled),
+.dynamic-admin__sidebar-heading button:hover:not(:disabled) {
+  border-color: rgba(255, 111, 91, 0.45);
+  background: var(--da-soft);
+}
+
+.dynamic-admin__primary:focus-visible,
+.dynamic-admin__secondary:focus-visible,
+.dynamic-admin__danger:focus-visible,
+.dynamic-admin__small-button:focus-visible,
+.dynamic-admin__upload-button:focus-visible {
+  outline: 3px solid rgba(255, 111, 91, 0.24);
+  outline-offset: 2px;
+}
+
+.dynamic-admin__public-note {
+  margin: 0 clamp(0.9rem, 2.5vw, 1.4rem) 1rem;
+  color: var(--da-muted);
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+
+.dynamic-admin__modal-header p {
+  margin: 0.3rem 0 0;
+  color: var(--da-muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+/* Avoid long content, URLs and user-provided labels forcing horizontal scroll. */
+.dynamic-admin__modal *,
+.dynamic-admin__workspace *,
+.dynamic-admin__sidebar * {
+  overflow-wrap: anywhere;
+}
+
+.dynamic-admin__modal input,
+.dynamic-admin__modal select,
+.dynamic-admin__modal textarea {
+  max-width: 100%;
+}
+
+@media (max-width: 760px) {
+  .dynamic-admin__link-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dynamic-admin__link-editor button {
+    justify-self: start;
+  }
+
+  .dynamic-admin__preview-content {
+    padding: 0.9rem;
+  }
+
+  .dynamic-admin__preview-images {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 125px), 1fr));
+  }
+
+  .dynamic-admin__preview-images img {
+    height: 145px;
+  }
+}
+
+@media (max-width: 560px) {
+  .dynamic-admin__alert {
+    padding: 0.7rem;
+    font-size: 0.78rem;
+  }
+
+  .dynamic-admin__confirm-dialog {
+    width: calc(100% - 1rem);
+    border-radius: 0.8rem;
+  }
+
+  .dynamic-admin__confirm-dialog .dynamic-admin__modal-actions {
+    position: static;
+    display: flex;
+    flex-direction: column-reverse;
+  }
+
+  .dynamic-admin__confirm-dialog .dynamic-admin__modal-actions > button {
+    width: 100%;
+  }
+
+  .dynamic-admin__preview-modal .dynamic-admin__modal-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .dynamic-admin__preview-modal .dynamic-admin__modal-actions > button {
+    width: 100%;
+  }
+
+  .dynamic-admin__media-thumb {
+    width: 68px;
+    height: 68px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dynamic-admin *,
+  .dynamic-admin *::before,
+  .dynamic-admin *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

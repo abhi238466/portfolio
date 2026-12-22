@@ -8,13 +8,16 @@
 */
 
 .dynamic-field-editor {
-  --dfe-text: var(--text-primary, #172033);
-  --dfe-muted: var(--text-secondary, #64748b);
-  --dfe-border: var(--border-color, #e2e8f0);
-  --dfe-surface: var(--card-bg, #ffffff);
-  --dfe-soft: var(--surface-secondary, #f8fafc);
-  --dfe-primary: var(--primary-color, #2563eb);
-  --dfe-danger: #dc2626;
+  /* Scoped warm palette matching the Portfolio CMS pages. */
+  --dfe-text: #202431;
+  --dfe-muted: #697386;
+  --dfe-border: #e8e2da;
+  --dfe-surface: #ffffff;
+  --dfe-soft: #fbf8f4;
+  --dfe-primary: #f27661;
+  --dfe-primary-dark: #df604d;
+  --dfe-danger: #b9473d;
+  --dfe-focus: rgba(242, 118, 97, 0.18);
 
   width: 100%;
   min-width: 0;
@@ -88,12 +91,14 @@
 }
 
 .dynamic-field-editor__primary-button {
-  background: var(--dfe-primary);
+  background: linear-gradient(135deg, var(--dfe-primary), #f39a67);
   color: #ffffff;
+  box-shadow: 0 5px 14px rgba(224, 100, 78, 0.16);
 }
 
 .dynamic-field-editor__primary-button:hover:not(:disabled) {
-  filter: brightness(0.94);
+  filter: brightness(0.97);
+  box-shadow: 0 7px 18px rgba(224, 100, 78, 0.2);
 }
 
 .dynamic-field-editor__primary-button span {
@@ -170,8 +175,9 @@
   min-width: 0;
   padding: 0.85rem;
   border: 1px solid var(--dfe-border);
-  border-radius: 0.75rem;
+  border-radius: 0.8rem;
   background: var(--dfe-surface);
+  box-shadow: 0 3px 12px rgba(40, 35, 28, 0.025);
 }
 
 .dynamic-field-editor__item.is-inactive {
@@ -315,8 +321,9 @@
   gap: 1rem;
   padding: 1rem;
   border: 1px solid var(--dfe-border);
-  border-radius: 0.85rem;
-  background: var(--dfe-soft);
+  border-radius: 0.9rem;
+  background: linear-gradient(180deg, #fffefd, var(--dfe-soft));
+  box-shadow: 0 8px 24px rgba(40, 35, 28, 0.035);
 }
 
 .dynamic-field-editor__form-header {
@@ -397,7 +404,7 @@
 .dynamic-field-editor__control textarea:focus,
 .dynamic-field-editor__option-add input:focus {
   border-color: var(--dfe-primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  box-shadow: 0 0 0 3px var(--dfe-focus);
 }
 
 .dynamic-field-editor__control small {
@@ -580,5 +587,168 @@
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Configurable checkbox controls
+   -------------------------------------------------------------------------- */
+.dynamic-field-editor__checkbox-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  padding: 0.9rem;
+  border: 1px solid rgba(242, 118, 97, 0.22);
+  border-radius: 0.75rem;
+  background: #fff9f6;
+}
+
+.dynamic-field-editor__checkbox-settings .dynamic-field-editor__control {
+  min-width: 0;
+}
+
+.dynamic-field-editor__default-options {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--dfe-border);
+  border-radius: 0.6rem;
+  background: var(--dfe-surface);
+}
+
+.dynamic-field-editor__default-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--dfe-text);
+  font-size: 0.8rem;
+  font-weight: 550;
+}
+
+.dynamic-field-editor__default-options input,
+.dynamic-field-editor__boolean-default input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--dfe-primary);
+}
+
+.dynamic-field-editor__boolean-default {
+  max-width: 22rem;
+}
+
+/* Option actions: Edit is neutral; Remove is destructive. */
+.dynamic-field-editor__option-list li button {
+  min-height: 1.9rem;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 0.45rem;
+  background: transparent;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.dynamic-field-editor__option-list li button:first-of-type {
+  border-color: var(--dfe-border);
+  color: var(--dfe-primary-dark);
+}
+
+.dynamic-field-editor__option-list li button:last-of-type {
+  color: var(--dfe-danger);
+}
+
+.dynamic-field-editor__option-list li button:first-of-type:hover:not(:disabled) {
+  background: #fff1ec;
+}
+
+.dynamic-field-editor__option-list li button:last-of-type:hover:not(:disabled) {
+  background: rgba(185, 71, 61, 0.08);
+}
+
+/* Accessible in-component field deletion confirmation. */
+.dynamic-field-editor__delete-confirm {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(24, 28, 36, 0.48);
+  backdrop-filter: blur(3px);
+}
+
+.dynamic-field-editor__delete-confirm-card {
+  width: min(100%, 27rem);
+  padding: 1.25rem;
+  border: 1px solid var(--dfe-border);
+  border-radius: 1rem;
+  background: var(--dfe-surface);
+  box-shadow: 0 20px 60px rgba(20, 24, 32, 0.22);
+}
+
+.dynamic-field-editor__delete-confirm-card h4 {
+  margin: 0;
+  color: var(--dfe-text);
+  font-size: 1rem;
+}
+
+.dynamic-field-editor__delete-confirm-card p {
+  margin: 0.65rem 0 1rem;
+  color: var(--dfe-muted);
+  font-size: 0.84rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-field-editor__delete-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.dynamic-field-editor__danger-button {
+  border-color: rgba(185, 71, 61, 0.22);
+  background: #fff7f5;
+  color: var(--dfe-danger);
+}
+
+.dynamic-field-editor__danger-button:hover:not(:disabled) {
+  background: #ffefeb;
+}
+
+/* Strong, consistent keyboard focus for all form controls. */
+.dynamic-field-editor input:focus-visible,
+.dynamic-field-editor select:focus-visible,
+.dynamic-field-editor textarea:focus-visible,
+.dynamic-field-editor button:focus-visible {
+  outline: 2px solid var(--dfe-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .dynamic-field-editor__checkbox-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dynamic-field-editor__item-actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 560px) {
+  .dynamic-field-editor__delete-confirm {
+    padding: 0.75rem;
+  }
+
+  .dynamic-field-editor__delete-confirm-card {
+    padding: 1rem;
+  }
+
+  .dynamic-field-editor__delete-confirm-actions {
+    flex-direction: column-reverse;
+  }
+
+  .dynamic-field-editor__delete-confirm-actions button {
+    width: 100%;
   }
 }

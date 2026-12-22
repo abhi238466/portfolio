@@ -94,7 +94,7 @@ const EMPTY_ITEM = {
   links: [],
   media: [],
   timeline: { ...EMPTY_TIMELINE },
-  isVisible: true,
+  isVisible: false,
   isActive: true,
   isFeatured: false,
   displayOrder: 0,
@@ -215,7 +215,7 @@ const formatDate = (value) => {
 const toDateInputValue = (value) => {
   if (!value) return "";
 
-  if (typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return value;
   }
 
@@ -265,6 +265,9 @@ const DynamicSectionsAdmin = () => {
   const [pageError, setPageError] = useState("");
   const [pageNotice, setPageNotice] = useState("");
   const [itemSearch, setItemSearch] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const confirmResolver = useRef(null);
 
   const sectionsRequestId = useRef(0);
   const itemsRequestId = useRef(0);
@@ -405,6 +408,20 @@ const DynamicSectionsAdmin = () => {
     []
   );
 
+  const askConfirmation = (title, message, confirmLabel = "Delete") =>
+    new Promise((resolve) => {
+      confirmResolver.current = resolve;
+      setConfirmDialog({ title, message, confirmLabel });
+    });
+
+  const resolveConfirmation = (confirmed) => {
+    if (confirmResolver.current) {
+      confirmResolver.current(confirmed);
+      confirmResolver.current = null;
+    }
+    setConfirmDialog(null);
+  };
+
   const openCreateSection = () => {
     setEditingSectionId("");
     setSectionDraft({
@@ -479,8 +496,10 @@ const DynamicSectionsAdmin = () => {
   const deleteSection = async (section) => {
     const sectionId = getId(section);
     if (!sectionId) return;
-    const confirmed = window.confirm(
-      `Delete "${section.title}" and all its items? This cannot be undone.`
+    const confirmed = await askConfirmation(
+      "Delete section?",
+      `Delete "${section.title}" and all its items? This action cannot be undone.`,
+      "Delete section"
     );
     if (!confirmed) return;
 
@@ -542,7 +561,11 @@ const DynamicSectionsAdmin = () => {
     const values = {};
     activeFields.forEach((field) => {
       if (field.type === "checkbox") {
-        values[field.key] = Boolean(field.defaultValue);
+        values[field.key] = safeArray(field.options).length
+          ? (field.checkboxMode === "multiple"
+              ? safeArray(field.defaultValue)
+              : String(field.defaultValue ?? ""))
+          : Boolean(field.defaultValue);
       } else if (
         !["single-link", "multiple-links", "single-image", "multiple-images"].includes(field.type)
       ) {
@@ -729,7 +752,12 @@ const DynamicSectionsAdmin = () => {
   const deleteItem = async (item) => {
     const itemId = getId(item);
     if (!itemId) return;
-    if (!window.confirm(`Delete "${item.title || "this item"}"?`)) return;
+    const confirmed = await askConfirmation(
+      "Delete item?",
+      `Delete "${item.title || "this item"}"? This action cannot be undone.`,
+      "Delete item"
+    );
+    if (!confirmed) return;
 
     setPageError("");
     try {
@@ -826,7 +854,12 @@ const DynamicSectionsAdmin = () => {
 
   const deleteImage = async (media) => {
     if (!editingItemId || !media?.publicId) return;
-    if (!window.confirm("Delete this image permanently?")) return;
+    const confirmed = await askConfirmation(
+      "Delete image?",
+      "This image will be permanently removed from this item.",
+      "Delete image"
+    );
+    if (!confirmed) return;
 
     setPageError("");
     try {
@@ -840,6 +873,49 @@ const DynamicSectionsAdmin = () => {
     } catch (error) {
       setPageError(getErrorMessage(error, "Unable to delete image."));
     }
+  };
+
+  const publishPreviewedItem = async () => {
+    const itemId = editingItemId || getId(itemDraft);
+    if (!itemId) {
+      setPageError("Preview publish karne se pehle item ko draft ke roop mein save karein.");
+      return;
+    }
+    setSaving(true);
+    setPageError("");
+    try {
+      const data = await request(
+        `/items/${encodeURIComponent(itemId)}/status`,
+        jsonRequest("PATCH", { isVisible: true, isActive: true })
+      );
+      const updated = normalizeItem(data?.item || { ...itemDraft, _id: itemId, isVisible: true, isActive: true });
+      setItemDraft(updated);
+      setItems((current) => current.map((entry) => getId(entry) === itemId ? updated : entry));
+      setPreviewOpen(false);
+      setItemModalOpen(false);
+      notify("Item published. Public API mein ab visible hoga.");
+      await loadItems(selectedSectionId);
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Unable to publish item."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const getPreviewValue = (field) => {
+    if (field.type === "single-link") {
+      return safeArray(itemDraft.links).find((entry) => entry.fieldKey === field.key) || null;
+    }
+    if (field.type === "multiple-links") {
+      return safeArray(itemDraft.links).filter((entry) => entry.fieldKey === field.key);
+    }
+    if (field.type === "single-image") {
+      return safeArray(itemDraft.media).find((entry) => entry.fieldKey === field.key) || null;
+    }
+    if (field.type === "multiple-images") {
+      return safeArray(itemDraft.media).filter((entry) => entry.fieldKey === field.key);
+    }
+    return itemDraft.values?.[field.key];
   };
 
   const renderFieldInput = (field) => {
@@ -882,16 +958,53 @@ const DynamicSectionsAdmin = () => {
     }
 
     if (field.type === "checkbox") {
+      const options = safeArray(field.options);
+      if (!options.length) {
+        return (
+          <label className="dynamic-admin__checkbox-control">
+            <input
+              type="checkbox"
+              checked={Boolean(value)}
+              onChange={(event) => updateItemValue(field.key, event.target.checked)}
+              disabled={saving}
+            />
+            <span>{field.placeholder || field.label}</span>
+          </label>
+        );
+      }
+
+      const isMultiple = field.checkboxMode === "multiple";
+      const selectedValues = isMultiple ? safeArray(value).map(String) : [];
       return (
-        <label className="dynamic-admin__checkbox-control">
-          <input
-            type="checkbox"
-            checked={Boolean(value)}
-            onChange={(event) => updateItemValue(field.key, event.target.checked)}
-            disabled={saving}
-          />
-          <span>{field.placeholder || field.label}</span>
-        </label>
+        <div className="dynamic-admin__option-group" role={isMultiple ? "group" : "radiogroup"} aria-label={field.label}>
+          {options.map((option) => {
+            const optionValue = String(option.value);
+            const checked = isMultiple
+              ? selectedValues.includes(optionValue)
+              : String(value ?? "") === optionValue;
+            return (
+              <label className="dynamic-admin__checkbox-control" key={optionValue}>
+                <input
+                  type={isMultiple ? "checkbox" : "radio"}
+                  name={`dynamic-item-${field.key}`}
+                  checked={checked}
+                  disabled={saving}
+                  onChange={(event) => {
+                    if (isMultiple) {
+                      const next = event.target.checked
+                        ? [...selectedValues, optionValue]
+                        : selectedValues.filter((entry) => entry !== optionValue);
+                      updateItemValue(field.key, next);
+                    } else {
+                      updateItemValue(field.key, optionValue);
+                    }
+                  }}
+                />
+                <span>{option.label}</span>
+              </label>
+            );
+          })}
+        </div>
       );
     }
 
@@ -901,32 +1014,81 @@ const DynamicSectionsAdmin = () => {
           {field.type === "single-link"
             ? "Single labelled link upload is managed in the item links editor."
             : "Multiple labelled links are managed in the item links editor."}
-          <button
-            type="button"
-            className="dynamic-admin__small-button"
-            onClick={() => {
-              const current = [...(itemDraft.links || [])];
-              const label = window.prompt("Link label (e.g. Official Website)");
-              if (!label || !label.trim()) return;
-              const url = window.prompt("Full URL (https://...)");
-              if (!url || !url.trim()) return;
-
-              let nextLinks = current;
-              if (field.type === "single-link") {
-                nextLinks = current.filter((entry) => entry.fieldKey !== field.key);
-              }
-
-              nextLinks.push({
-                fieldKey: field.key,
-                label: label.trim(),
-                url: url.trim(),
-              });
-              setItemDraft((previous) => ({ ...previous, links: nextLinks }));
-            }}
-            disabled={saving}
-          >
-            Add link
-          </button>
+          <div className="dynamic-admin__link-editor">
+            <input
+              type="text"
+              value={itemDraft.linkDrafts?.[field.key]?.label || ""}
+              placeholder="Link label"
+              aria-label={`${field.label} link label`}
+              maxLength={100}
+              disabled={saving}
+              onChange={(event) => setItemDraft((current) => ({
+                ...current,
+                linkDrafts: {
+                  ...(current.linkDrafts || {}),
+                  [field.key]: {
+                    ...(current.linkDrafts?.[field.key] || {}),
+                    label: event.target.value,
+                  },
+                },
+              }))}
+            />
+            <input
+              type="url"
+              value={itemDraft.linkDrafts?.[field.key]?.url || ""}
+              placeholder="https://example.com"
+              aria-label={`${field.label} URL`}
+              disabled={saving}
+              onChange={(event) => setItemDraft((current) => ({
+                ...current,
+                linkDrafts: {
+                  ...(current.linkDrafts || {}),
+                  [field.key]: {
+                    ...(current.linkDrafts?.[field.key] || {}),
+                    url: event.target.value,
+                  },
+                },
+              }))}
+            />
+            <button
+              type="button"
+              className="dynamic-admin__small-button"
+              disabled={saving}
+              onClick={() => {
+                const draft = itemDraft.linkDrafts?.[field.key] || {};
+                const label = String(draft.label || "").trim();
+                const url = String(draft.url || "").trim();
+                if (!label || !url) {
+                  setPageError("Link label aur valid URL dono required hain.");
+                  return;
+                }
+                try {
+                  const parsed = new URL(url);
+                  if (!["http:", "https:"].includes(parsed.protocol)) throw new Error();
+                } catch {
+                  setPageError("Link URL valid HTTP/HTTPS URL hona chahiye.");
+                  return;
+                }
+                setPageError("");
+                setItemDraft((current) => {
+                  const existing = safeArray(current.links);
+                  const retained = field.type === "single-link"
+                    ? existing.filter((entry) => entry.fieldKey !== field.key)
+                    : existing;
+                  return {
+                    ...current,
+                    links: [...retained, { fieldKey: field.key, label, url }],
+                    linkDrafts: {
+                      ...(current.linkDrafts || {}),
+                      [field.key]: { label: "", url: "" },
+                    },
+                  };
+                });
+              }}
+            >
+              Add link
+            </button>
+          </div>
           {safeArray(itemDraft.links)
             .filter((link) => link.fieldKey === field.key)
             .map((link, index) => (
@@ -1512,15 +1674,83 @@ const DynamicSectionsAdmin = () => {
 
               <div className="dynamic-admin__switches">
                 <label><input type="checkbox" checked={Boolean(itemDraft.isActive)} onChange={(event) => setItemDraft((current) => ({ ...current, isActive: event.target.checked }))} /> Active</label>
-                <label><input type="checkbox" checked={Boolean(itemDraft.isVisible)} onChange={(event) => setItemDraft((current) => ({ ...current, isVisible: event.target.checked }))} /> Publicly visible</label>
                 <label><input type="checkbox" checked={Boolean(itemDraft.isFeatured)} onChange={(event) => setItemDraft((current) => ({ ...current,isFeatured: event.target.checked }))} /> Featured</label>
               </div>
 
               <div className="dynamic-admin__modal-actions">
-                <button type="button" className="dynamic-admin__secondary" onClick={() => setItemModalOpen(false)} disabled={saving}>Cancel</button>
-                <button type="submit" className="dynamic-admin__primary" disabled={saving}>{saving ? "Saving..." : editingItemId ? "Save item" : "Create item"}</button>
+                <button type="button" className="dynamic-admin__secondary" onClick={() => setItemModalOpen(false)} disabled={saving}>Close</button>
+                <button type="button" className="dynamic-admin__secondary" onClick={() => setPreviewOpen(true)} disabled={saving}>Preview</button>
+                <button type="submit" className="dynamic-admin__primary" disabled={saving}>{saving ? "Saving..." : editingItemId ? "Save draft" : "Create draft"}</button>
               </div>
             </form>
+          </section>
+        </div>
+      ) : null}
+
+      {previewOpen && selectedSection ? (
+        <div className="dynamic-admin__modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !saving) setPreviewOpen(false);
+        }}>
+          <section className="dynamic-admin__modal dynamic-admin__modal--wide dynamic-admin__preview-modal" role="dialog" aria-modal="true" aria-labelledby="dynamic-item-preview-title">
+            <div className="dynamic-admin__modal-header">
+              <div>
+                <span className="dynamic-admin__eyebrow">Public-style preview</span>
+                <h2 id="dynamic-item-preview-title">{itemDraft.title || "Untitled item"}</h2>
+                <p>{selectedSection.title} · Preview only</p>
+              </div>
+              <button type="button" onClick={() => setPreviewOpen(false)} aria-label="Close preview">×</button>
+            </div>
+            <div className="dynamic-admin__preview-content">
+              {itemDraft.subtitle ? <h3>{itemDraft.subtitle}</h3> : null}
+              {itemDraft.description ? <p>{itemDraft.description}</p> : null}
+              {activeFields.map((field) => {
+                const value = getPreviewValue(field);
+                if (value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length)) return null;
+                return (
+                  <div className="dynamic-admin__preview-field" key={field.key}>
+                    <strong>{field.label}</strong>
+                    {field.type === "single-link" ? (
+                      <a href={value.url} target="_blank" rel="noreferrer">{value.label || value.url}</a>
+                    ) : field.type === "multiple-links" ? (
+                      <div>{value.map((link, index) => <a key={`${link.url}-${index}`} href={link.url} target="_blank" rel="noreferrer">{link.label || link.url}</a>)}</div>
+                    ) : field.type === "single-image" ? (
+                      value.secureUrl ? <img src={value.secureUrl} alt={value.altText || field.label} /> : <span>Image unavailable</span>
+                    ) : field.type === "multiple-images" ? (
+                      <div className="dynamic-admin__preview-images">{value.map((media) => media.secureUrl ? <img key={media.publicId} src={media.secureUrl} alt={media.altText || field.label} /> : null)}</div>
+                    ) : field.type === "checkbox" && Array.isArray(value) ? (
+                      <span>{value.map((entry) => safeArray(field.options).find((option) => String(option.value) === String(entry))?.label || entry).join(", ")}</span>
+                    ) : field.type === "checkbox" && safeArray(field.options).length ? (
+                      <span>{safeArray(field.options).find((option) => String(option.value) === String(value))?.label || value}</span>
+                    ) : field.type === "checkbox" ? (
+                      <span>{value ? "Yes" : "No"}</span>
+                    ) : (
+                      <span>{String(value)}</span>
+                    )}
+                  </div>
+                );
+              })}
+              {itemDraft.timeline?.enabled ? <DynamicTimeline timeline={itemDraft.timeline} showDuration showDescription /> : null}
+            </div>
+            <div className="dynamic-admin__modal-actions">
+              <button type="button" className="dynamic-admin__secondary" onClick={() => { setPreviewOpen(false); setItemModalOpen(true); }}>Back to edit</button>
+              <button type="button" className="dynamic-admin__primary" onClick={publishPreviewedItem} disabled={saving || !editingItemId || Boolean(itemDraft.isVisible)}>
+                {saving ? "Publishing..." : itemDraft.isVisible ? "Already published" : "Publish item"}
+              </button>
+            </div>
+            {!editingItemId ? <p className="dynamic-admin__public-note">Pehle Create draft / Save draft karein. Uske baad preview se publish kar sakte hain.</p> : null}
+          </section>
+        </div>
+      ) : null}
+
+      {confirmDialog ? (
+        <div className="dynamic-admin__modal-backdrop" role="presentation">
+          <section className="dynamic-admin__confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="dynamic-confirm-title" aria-describedby="dynamic-confirm-message">
+            <h2 id="dynamic-confirm-title">{confirmDialog.title}</h2>
+            <p id="dynamic-confirm-message">{confirmDialog.message}</p>
+            <div className="dynamic-admin__modal-actions">
+              <button type="button" className="dynamic-admin__secondary" onClick={() => resolveConfirmation(false)}>Cancel</button>
+              <button type="button" className="dynamic-admin__danger" onClick={() => resolveConfirmation(true)}>{confirmDialog.confirmLabel}</button>
+            </div>
           </section>
         </div>
       ) : null}

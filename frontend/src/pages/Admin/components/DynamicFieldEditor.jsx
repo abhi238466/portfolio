@@ -53,7 +53,7 @@ const FIELD_TYPES = [
   { value: "multiple-images", label: "Multiple images", description: "An image gallery uploaded to Cloudinary." },
 ];
 
-const OPTION_FIELD_TYPES = new Set(["select"]);
+const OPTION_FIELD_TYPES = new Set(["select", "checkbox"]);
 const TEXT_LIMIT_TYPES = new Set(["text", "textarea"]);
 const NUMBER_LIMIT_TYPES = new Set(["number"]);
 const MEDIA_FIELD_TYPES = new Set(["single-image", "multiple-images"]);
@@ -75,6 +75,7 @@ const createEmptyField = (displayOrder = 0) => ({
   displayOrder,
   isVisible: true,
   isActive: true,
+  checkboxMode: "single",
 });
 
 const normalizeField = (field, index) => ({
@@ -85,6 +86,7 @@ const normalizeField = (field, index) => ({
   type: FIELD_TYPES.some((type) => type.value === field?.type)
     ? field.type
     : "text",
+  checkboxMode: field?.checkboxMode === "multiple" ? "multiple" : "single",
   options: Array.isArray(field?.options)
     ? field.options.map((option) => ({
         label: typeof option?.label === "string" ? option.label : "",
@@ -94,6 +96,14 @@ const normalizeField = (field, index) => ({
           : 0,
       }))
     : [],
+  defaultValue:
+    field?.type === "checkbox"
+      ? (field?.checkboxMode === "multiple"
+          ? (Array.isArray(field?.defaultValue) ? field.defaultValue : [])
+          : (field?.options?.length
+              ? (typeof field?.defaultValue === "string" ? field.defaultValue : "")
+              : Boolean(field?.defaultValue)))
+      : (field?.defaultValue ?? ""),
   isRequired: Boolean(field?.isRequired),
   isVisible: field?.isVisible !== false,
   isActive: field?.isActive !== false,
@@ -138,6 +148,8 @@ const DynamicFieldEditor = ({
   const [draft, setDraft] = useState(createEmptyField());
   const [optionLabel, setOptionLabel] = useState("");
   const [optionValue, setOptionValue] = useState("");
+  const [optionEditingIndex, setOptionEditingIndex] = useState(null);
+  const [deleteIndex, setDeleteIndex] = useState(null);
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
@@ -167,6 +179,8 @@ const DynamicFieldEditor = ({
     setDraft(createEmptyField(draftFields.length));
     setOptionLabel("");
     setOptionValue("");
+    setOptionEditingIndex(null);
+    setDeleteIndex(null);
     setFormError("");
   };
 
@@ -180,6 +194,8 @@ const DynamicFieldEditor = ({
     setDraft(normalizeField(draftFields[index], index));
     setOptionLabel("");
     setOptionValue("");
+    setOptionEditingIndex(null);
+    setDeleteIndex(null);
     setFormError("");
   };
 
@@ -189,6 +205,8 @@ const DynamicFieldEditor = ({
     setDraft(createEmptyField(draftFields.length));
     setOptionLabel("");
     setOptionValue("");
+    setOptionEditingIndex(null);
+    setDeleteIndex(null);
     setFormError("");
   };
 
@@ -201,12 +219,23 @@ const DynamicFieldEditor = ({
       }
 
       if (name === "type") {
-        next.options = value === "select" ? current.options || [] : [];
+        next.options = OPTION_FIELD_TYPES.has(value) ? current.options || [] : [];
+        next.checkboxMode = value === "checkbox" ? (current.checkboxMode || "single") : "single";
         next.defaultValue = value === "checkbox" ? false : "";
         next.minLength = null;
         next.maxLength = null;
         next.minValue = null;
         next.maxValue = null;
+      }
+
+      if (name === "checkboxMode") {
+        next.defaultValue = value === "multiple"
+          ? (Array.isArray(current.defaultValue)
+              ? current.defaultValue
+              : (current.defaultValue ? [String(current.defaultValue)] : []))
+          : (Array.isArray(current.defaultValue)
+              ? (current.defaultValue[0] || "")
+              : (typeof current.defaultValue === "string" ? current.defaultValue : ""));
       }
 
       return next;
@@ -223,9 +252,10 @@ const DynamicFieldEditor = ({
     }
 
     const duplicate = draft.options.some(
-      (option) =>
-        option.value.toLowerCase() === value.toLowerCase() ||
-        option.label.toLowerCase() === label.toLowerCase()
+      (option, index) =>
+        index !== optionEditingIndex &&
+        (option.value.toLowerCase() === value.toLowerCase() ||
+          option.label.toLowerCase() === label.toLowerCase())
     );
 
     if (duplicate) {
@@ -233,29 +263,52 @@ const DynamicFieldEditor = ({
       return;
     }
 
-    setDraft((current) => ({
-      ...current,
-      options: [
-        ...current.options,
-        { label, value, displayOrder: current.options.length },
-      ],
-    }));
+    setDraft((current) => {
+      const options = [...current.options];
+      const nextOption = { label, value, displayOrder: optionEditingIndex ?? options.length };
+      if (optionEditingIndex === null) options.push(nextOption);
+      else options[optionEditingIndex] = nextOption;
+      return {
+        ...current,
+        options: options.map((option, index) => ({ ...option, displayOrder: index })),
+      };
+    });
 
     setOptionLabel("");
     setOptionValue("");
+    setOptionEditingIndex(null);
+    setFormError("");
+  };
+
+  const editOption = (index) => {
+    const option = draft.options[index];
+    if (!option || disabled) return;
+    setOptionEditingIndex(index);
+    setOptionLabel(option.label);
+    setOptionValue(option.value);
     setFormError("");
   };
 
   const removeOption = (index) => {
-    setDraft((current) => ({
-      ...current,
-      options: current.options
+    const removed = draft.options[index];
+    setDraft((current) => {
+      const options = current.options
         .filter((_, optionIndex) => optionIndex !== index)
-        .map((option, optionIndex) => ({
-          ...option,
-          displayOrder: optionIndex,
-        })),
-    }));
+        .map((option, optionIndex) => ({ ...option, displayOrder: optionIndex }));
+      let defaultValue = current.defaultValue;
+      if (current.type === "checkbox" && removed) {
+        defaultValue = current.checkboxMode === "multiple"
+          ? (Array.isArray(defaultValue) ? defaultValue.filter((value) => String(value) !== removed.value) : [])
+          : (String(defaultValue || "") === removed.value ? "" : defaultValue);
+        if (options.length === 0) defaultValue = false;
+      }
+      return { ...current, options, defaultValue };
+    });
+    if (optionEditingIndex === index) {
+      setOptionEditingIndex(null);
+      setOptionLabel("");
+      setOptionValue("");
+    }
   };
 
   const validateDraft = () => {
@@ -289,7 +342,23 @@ const DynamicFieldEditor = ({
     }
 
     if (draft.type === "select" && draft.options.length === 0) {
-      return "Select field ke liye kam se kam ek option add karo.";
+      return `${draft.type === "select" ? "Select" : "Configurable checkbox"} field ke liye kam se kam ek option add karo.`;
+    }
+
+    if (draft.type === "checkbox" && !["single", "multiple"].includes(draft.checkboxMode)) {
+      return "Checkbox selection mode valid nahi hai.";
+    }
+
+    if (draft.type === "checkbox" && draft.options.length) {
+      const allowed = new Set(draft.options.map((option) => option.value));
+      if (draft.checkboxMode === "multiple" && Array.isArray(draft.defaultValue) &&
+          draft.defaultValue.some((value) => !allowed.has(String(value)))) {
+        return "Default selections configured options mein se hone chahiye.";
+      }
+      if (draft.checkboxMode === "single" && draft.defaultValue &&
+          !allowed.has(String(draft.defaultValue))) {
+        return "Default option configured options mein se select karein.";
+      }
     }
 
     if (
@@ -352,6 +421,16 @@ const DynamicFieldEditor = ({
             displayOrder: index,
           }))
         : [],
+      checkboxMode: draft.type === "checkbox" && draft.options.length
+        ? draft.checkboxMode
+        : "single",
+      defaultValue: draft.type === "checkbox"
+        ? (draft.options.length
+            ? (draft.checkboxMode === "multiple"
+                ? (Array.isArray(draft.defaultValue) ? draft.defaultValue : [])
+                : (draft.defaultValue || ""))
+            : Boolean(draft.defaultValue))
+        : draft.defaultValue,
       displayOrder:
         editingIndex === null ? draftFields.length : editingIndex,
     };
@@ -368,24 +447,15 @@ const DynamicFieldEditor = ({
   };
 
   const deleteField = (index) => {
-    if (disabled) {
-      return;
-    }
+    if (disabled) return;
+    setDeleteIndex(index);
+  };
 
-    const field = draftFields[index];
-    const confirmed =
-      typeof window === "undefined" ||
-      window.confirm(`"${field.label || field.key}" field delete karna hai?`);
-
-    if (!confirmed) {
-      return;
-    }
-
-    updateParent(draftFields.filter((_, fieldIndex) => fieldIndex !== index));
-
-    if (editingIndex === index) {
-      closeEditor();
-    }
+  const confirmDeleteField = () => {
+    if (disabled || deleteIndex === null) return;
+    updateParent(draftFields.filter((_, fieldIndex) => fieldIndex !== deleteIndex));
+    if (editingIndex === deleteIndex) closeEditor();
+    setDeleteIndex(null);
   };
 
   const moveField = (index, direction) => {
@@ -583,6 +653,22 @@ const DynamicFieldEditor = ({
         </div>
       )}
 
+      {deleteIndex !== null ? (
+        <div className="dynamic-field-editor__delete-confirm" role="alertdialog" aria-modal="true" aria-labelledby="dynamic-field-delete-title">
+          <div className="dynamic-field-editor__delete-confirm-card">
+            <h4 id="dynamic-field-delete-title">Delete this field?</h4>
+            <p>
+              "{draftFields[deleteIndex]?.label || draftFields[deleteIndex]?.key}" field definition delete ho jayegi.
+              Section save karne par ye change persist hoga.
+            </p>
+            <div className="dynamic-field-editor__delete-confirm-actions">
+              <button type="button" className="dynamic-field-editor__secondary-button" onClick={() => setDeleteIndex(null)} disabled={disabled}>Cancel</button>
+              <button type="button" className="dynamic-field-editor__danger-button" onClick={confirmDeleteField} disabled={disabled}>Delete field</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {isEditorOpen ? (
         <div className="dynamic-field-editor__form-wrap">
           <div
@@ -770,7 +856,7 @@ const DynamicFieldEditor = ({
             {OPTION_FIELD_TYPES.has(draft.type) ? (
               <div className="dynamic-field-editor__options">
                 <div className="dynamic-field-editor__options-heading">
-                  <strong>Select options</strong>
+                  <strong>{draft.type === "checkbox" ? "Checkbox options" : "Select options"}</strong>
                   <span>{draft.options.length} added</span>
                 </div>
 
@@ -795,7 +881,7 @@ const DynamicFieldEditor = ({
                     onClick={addOption}
                     disabled={disabled}
                   >
-                    Add option
+                    {optionEditingIndex === null ? "Add option" : "Update option"}
                   </button>
                 </div>
 
@@ -809,6 +895,14 @@ const DynamicFieldEditor = ({
                         </span>
                         <button
                           type="button"
+                          onClick={() => editOption(index)}
+                          disabled={disabled}
+                          aria-label={`Edit ${option.label}`}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => removeOption(index)}
                           disabled={disabled}
                           aria-label={`Remove ${option.label}`}
@@ -820,8 +914,80 @@ const DynamicFieldEditor = ({
                   </ul>
                 ) : (
                   <p className="dynamic-field-editor__hint">
-                    Select field save karne se pehle options add karein.
+                    Select field ke liye options add karein. Configurable checkbox mein bhi options optional hain.
                   </p>
+                )}
+              </div>
+            ) : null}
+
+            {draft.type === "checkbox" ? (
+              <div className="dynamic-field-editor__checkbox-settings">
+                <label className="dynamic-field-editor__control">
+                  <span>Checkbox behaviour</span>
+                  <select
+                    value={draft.checkboxMode || "single"}
+                    onChange={(event) => updateDraft("checkboxMode", event.target.value)}
+                    disabled={disabled || draft.options.length === 0}
+                  >
+                    <option value="single">Single selection</option>
+                    <option value="multiple">Multiple selections</option>
+                  </select>
+                  <small>
+                    {draft.options.length
+                      ? "Options configured hain; Admin ek ya multiple values choose kar sakta hai."
+                      : "Options add nahi karne par ye simple true / false checkbox rahega."}
+                  </small>
+                </label>
+                {draft.options.length > 0 ? (
+                  <label className="dynamic-field-editor__control">
+                    <span>Default selection</span>
+                    {draft.checkboxMode === "multiple" ? (
+                      <span className="dynamic-field-editor__default-options">
+                        {draft.options.map((option) => (
+                          <label key={option.value}>
+                            <input
+                              type="checkbox"
+                              checked={Array.isArray(draft.defaultValue) &&
+                                draft.defaultValue.map(String).includes(option.value)}
+                              onChange={(event) => {
+                                const current = Array.isArray(draft.defaultValue)
+                                  ? draft.defaultValue.map(String)
+                                  : [];
+                                updateDraft("defaultValue", event.target.checked
+                                  ? [...current, option.value]
+                                  : current.filter((value) => value !== option.value));
+                              }}
+                              disabled={disabled}
+                            />
+                            {option.label}
+                          </label>
+                        ))}
+                      </span>
+                    ) : (
+                      <select
+                        value={typeof draft.defaultValue === "string" ? draft.defaultValue : ""}
+                        onChange={(event) => updateDraft("defaultValue", event.target.value)}
+                        disabled={disabled}
+                      >
+                        <option value="">No default</option>
+                        {draft.options.map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </select>
+                    )}
+                  </label>
+                ) : (
+                  <label className="dynamic-field-editor__control dynamic-field-editor__boolean-default">
+                    <span>Default value</span>
+                    <select
+                      value={String(Boolean(draft.defaultValue))}
+                      onChange={(event) => updateDraft("defaultValue", event.target.value === "true")}
+                      disabled={disabled}
+                    >
+                      <option value="false">Unchecked</option>
+                      <option value="true">Checked</option>
+                    </select>
+                  </label>
                 )}
               </div>
             ) : null}

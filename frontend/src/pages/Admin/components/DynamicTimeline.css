@@ -3,22 +3,23 @@
 | Dynamic Sections - Timeline Styles
 |--------------------------------------------------------------------------
 | Scoped exclusively to DynamicTimeline.jsx.
-| These styles do not modify the Experience timeline.
+| Does not modify the existing Experience timeline.
 |--------------------------------------------------------------------------
 */
 
 .dynamic-timeline {
-  --dynamic-timeline-accent: #16a34a;
-  --dynamic-timeline-accent-soft: rgba(22, 163, 74, 0.12);
-  --dynamic-timeline-line: rgba(100, 116, 139, 0.35);
-  --dynamic-timeline-text: var(--text-primary, #172033);
-  --dynamic-timeline-muted: var(--text-secondary, #64748b);
-  --dynamic-timeline-surface: var(--card-bg, #ffffff);
+  --dt-accent: #f4775f;
+  --dt-accent-strong: #e9634d;
+  --dt-accent-soft: rgba(244, 119, 95, 0.12);
+  --dt-line: #e8dcd5;
+  --dt-text: var(--text-primary, #20242d);
+  --dt-muted: var(--text-secondary, #687386);
+  --dt-surface: var(--card-bg, #ffffff);
 
   width: 100%;
   min-width: 0;
   margin: 1.25rem 0;
-  color: var(--dynamic-timeline-text);
+  color: var(--dt-text);
   font-family: inherit;
 }
 
@@ -27,12 +28,12 @@
   box-sizing: border-box;
 }
 
-.dynamic-timeline__header {
+.dynamic-timeline__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.65rem;
+  gap: 0.8rem;
+  margin-bottom: 0.7rem;
 }
 
 .dynamic-timeline__heading {
@@ -44,10 +45,10 @@
 }
 
 .dynamic-timeline__eyebrow {
-  color: var(--dynamic-timeline-text);
-  font-size: 0.9rem;
-  font-weight: 700;
-  letter-spacing: 0.015em;
+  color: var(--dt-text);
+  font-size: 0.92rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
 }
 
 .dynamic-timeline__duration {
@@ -55,22 +56,121 @@
   align-items: center;
   min-height: 1.65rem;
   padding: 0.2rem 0.65rem;
-  border: 1px solid rgba(22, 163, 74, 0.2);
+  border: 1px solid rgba(244, 119, 95, 0.22);
   border-radius: 999px;
-  background: var(--dynamic-timeline-accent-soft);
-  color: var(--dynamic-timeline-accent);
+  background: var(--dt-accent-soft);
+  color: var(--dt-accent-strong);
   font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.3;
 }
 
+.dynamic-timeline__status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 1.9rem;
+  padding: 0.28rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 750;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.dynamic-timeline__status-dot {
+  width: 0.48rem;
+  height: 0.48rem;
+  flex: 0 0 0.48rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.dynamic-timeline__status--not-started {
+  color: #64748b;
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+}
+
+.dynamic-timeline__status--in-progress {
+  color: #b65b16;
+  background: #fff4e8;
+  border-color: #f6d7b8;
+}
+
+.dynamic-timeline__status--completed {
+  color: #16804a;
+  background: #eaf8ef;
+  border-color: #c8ecd5;
+}
+
+.dynamic-timeline__status--discontinued {
+  color: #b54747;
+  background: #fff0f0;
+  border-color: #f2cccc;
+}
+
+.dynamic-timeline__status--present {
+  color: #1769aa;
+  background: #edf6ff;
+  border-color: #cfe5fb;
+}
+
 .dynamic-timeline__description {
   max-width: 75ch;
   margin: 0 0 0.85rem;
-  color: var(--dynamic-timeline-muted);
+  color: var(--dt-muted);
   font-size: 0.875rem;
   line-height: 1.65;
   overflow-wrap: anywhere;
+}
+
+.dynamic-timeline__progress {
+  max-width: 34rem;
+  margin: 0.85rem 0 1rem;
+}
+
+.dynamic-timeline__progress-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.4rem;
+  color: var(--dt-muted);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.dynamic-timeline__progress-heading strong {
+  color: var(--dt-text);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dynamic-timeline__progress-track {
+  width: 100%;
+  height: 0.48rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #f0e9e5;
+}
+
+.dynamic-timeline__progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--dt-accent), #f5a16e);
+  transition: width 220ms ease;
+}
+
+.dynamic-timeline--status-completed .dynamic-timeline__progress-fill {
+  background: #22a06b;
+}
+
+.dynamic-timeline--status-discontinued .dynamic-timeline__progress-fill {
+  background: #c65b5b;
 }
 
 .dynamic-timeline__scroll {
@@ -78,10 +178,10 @@
   max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 0.35rem 0 0.9rem;
+  padding: 0.45rem 0 0.9rem;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(100, 116, 139, 0.5) transparent;
+  scrollbar-color: #c9bdb6 transparent;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -95,11 +195,11 @@
 
 .dynamic-timeline__scroll::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: rgba(100, 116, 139, 0.4);
+  background: #c9bdb6;
 }
 
 .dynamic-timeline__scroll:focus-visible {
-  outline: 2px solid var(--dynamic-timeline-accent);
+  outline: 2px solid var(--dt-accent);
   outline-offset: 3px;
   border-radius: 0.5rem;
 }
@@ -121,18 +221,18 @@
   flex-direction: column;
   align-items: flex-start;
   min-width: 0;
-  min-height: 5.25rem;
+  min-height: 5.35rem;
   padding: 0;
 }
 
 .dynamic-timeline__connector {
-  position:absolute;
+  position: absolute;
   z-index: 0;
   top: 0.43rem;
   left: 0;
   width: 100%;
   height: 2px;
-  background: var(--dynamic-timeline-line);
+  background: var(--dt-line);
 }
 
 .dynamic-timeline__milestone:first-child .dynamic-timeline__connector {
@@ -152,17 +252,18 @@
   height: 0.9rem;
   flex: 0 0 0.9rem;
   margin: 0;
-  border: 2px solid var(--dynamic-timeline-accent);
+  border: 2px solid var(--dt-accent);
   border-radius: 50%;
-  background: var(--dynamic-timeline-surface);
-  box-shadow: 0 0 0 3px var(--dynamic-timeline-accent-soft);
+  background: var(--dt-surface);
+  box-shadow: 0 0 0 3px var(--dt-accent-soft);
 }
 
 .dynamic-timeline__milestone--start .dynamic-timeline__dot,
 .dynamic-timeline__milestone--year .dynamic-timeline__dot,
 .dynamic-timeline__milestone--month .dynamic-timeline__dot,
-.dynamic-timeline__milestone--end .dynamic-timeline__dot {
-  background: var(--dynamic-timeline-accent);
+.dynamic-timeline__milestone--end .dynamic-timeline__dot,
+.dynamic-timeline__milestone--discontinued .dynamic-timeline__dot {
+  background: var(--dt-accent);
 }
 
 .dynamic-timeline__milestone--current .dynamic-timeline__dot {
@@ -170,9 +271,14 @@
   height: 1rem;
   flex-basis: 1rem;
   margin-top: -0.05rem;
-  border: 3px solid var(--dynamic-timeline-surface);
-  background: var(--dynamic-timeline-accent);
-  box-shadow: 0 0 0 2px var(--dynamic-timeline-accent);
+  border: 3px solid var(--dt-surface);
+  background: #1769aa;
+  box-shadow: 0 0 0 2px #1769aa, 0 0 0 5px rgba(23, 105, 170, 0.12);
+}
+
+.dynamic-timeline__milestone--discontinued .dynamic-timeline__dot {
+  border-color: #c65b5b;
+  background: #c65b5b;
 }
 
 .dynamic-timeline__milestone-content {
@@ -185,7 +291,7 @@
 }
 
 .dynamic-timeline__milestone-label {
-  color: var(--dynamic-timeline-text);
+  color: var(--dt-text);
   font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.35;
@@ -193,14 +299,18 @@
 }
 
 .dynamic-timeline__milestone-date {
-  color: var(--dynamic-timeline-muted);
+  color: var(--dt-muted);
   font-size: 0.72rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .dynamic-timeline__milestone--current .dynamic-timeline__milestone-label {
-  color: var(--dynamic-timeline-accent);
+  color: #1769aa;
+}
+
+.dynamic-timeline__milestone--discontinued .dynamic-timeline__milestone-label {
+  color: #b54747;
 }
 
 .dynamic-timeline__milestone--last .dynamic-timeline__milestone-content {
@@ -211,13 +321,13 @@
   margin: 0.75rem 0;
 }
 
-.dynamic-timeline--compact .dynamic-timeline__header {
+.dynamic-timeline--compact .dynamic-timeline__top {
   margin-bottom: 0.45rem;
 }
 
 .dynamic-timeline--compact .dynamic-timeline__milestone {
   flex-basis: 8rem;
-  min-height: 4.75rem;
+  min-height: 4.8rem;
 }
 
 .dynamic-timeline--compact .dynamic-timeline__milestone-content {
@@ -244,8 +354,9 @@
     margin: 1rem 0;
   }
 
-  .dynamic-timeline__header {
+  .dynamic-timeline__top {
     align-items: flex-start;
+    flex-direction: column;
   }
 
   .dynamic-timeline__heading {
@@ -254,6 +365,10 @@
 
   .dynamic-timeline__description {
     font-size: 0.82rem;
+  }
+
+  .dynamic-timeline__progress {
+    max-width: 100%;
   }
 
   .dynamic-timeline__milestone {
@@ -274,8 +389,8 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .dynamic-timeline__scroll {
-    scroll-behavior: smooth;
+@media (prefers-reduced-motion: reduce) {
+  .dynamic-timeline__progress-fill {
+    transition: none;
   }
 }
