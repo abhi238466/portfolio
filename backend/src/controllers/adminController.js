@@ -436,7 +436,60 @@ const loginAdmin = async (req, res) => {
 
 const logoutAdmin = async (req, res) => {
   try {
+    const token = req.cookies?.portfolio_admin_token;
+
     clearAuthCookie(res);
+
+    if (token && process.env.JWT_SECRET) {
+      try {
+        const decoded = jwt.verify(
+          token,
+          process.env.JWT_SECRET
+        );
+
+        if (
+          decoded?.role === "admin" &&
+          typeof decoded.sub === "string" &&
+          /^[a-f\\d]{24}$/i.test(decoded.sub)
+        ) {
+          const tokenVersion = decoded.tokenVersion ?? 0;
+
+          if (
+            Number.isSafeInteger(tokenVersion) &&
+            tokenVersion >= 0
+          ) {
+            await Admin.findOneAndUpdate(
+              {
+                _id: decoded.sub,
+                isActive: true,
+                $or: [
+                  { tokenVersion },
+                  ...(tokenVersion === 0
+                    ? [{ tokenVersion: { $exists: false } }]
+                    : []),
+                ],
+              },
+              {
+                $inc: {
+                  tokenVersion: 1,
+                },
+              },
+              {
+                returnDocument: "after",
+              }
+            );
+          }
+        }
+      } catch (tokenError) {
+        if (
+          tokenError.name !== "TokenExpiredError" &&
+          tokenError.name !== "JsonWebTokenError" &&
+          tokenError.name !== "NotBeforeError"
+        ) {
+          throw tokenError;
+        }
+      }
+    }
 
     return res.status(200).json({
       success: true,

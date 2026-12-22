@@ -210,6 +210,51 @@ app.use(cookieParser());
 
 /*
 |--------------------------------------------------------------------------
+| RESPONSE CACHE POLICY
+|--------------------------------------------------------------------------
+|
+| Public GET endpoints contain portfolio content intended for visitors.
+| A short shared-cache window can reduce repeated origin/database reads
+| when a CDN or reverse proxy in front of the API honours Cache-Control.
+|
+| Admin endpoints and health checks must never be cached.
+| Browser caches must revalidate public data before reusing it.
+|
+*/
+
+app.use((req, res, next) => {
+  const isReadRequest =
+    req.method === "GET" || req.method === "HEAD";
+
+  const requestPath = req.path || "";
+
+  const isAdminRequest =
+    requestPath.startsWith("/api/admin/") ||
+    requestPath.includes("/admin/");
+
+  const isHealthRequest =
+    requestPath === "/api/health";
+
+  if (!isReadRequest || isAdminRequest || isHealthRequest) {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    return next();
+  }
+
+  if (requestPath.startsWith("/api/")) {
+    res.setHeader(
+      "Cache-Control",
+      "public, max-age=0, s-maxage=15, stale-while-revalidate=30"
+    );
+    res.setHeader("Vary", "Origin, Accept-Encoding");
+  }
+
+  return next();
+});
+
+/*
+|--------------------------------------------------------------------------
 | BASIC HEALTH ROUTE
 |--------------------------------------------------------------------------
 |
@@ -610,6 +655,47 @@ app.use(
   "/api/admin/dynamic-sections",
   adminDynamicSectionRouter
 );
+
+/*
+|--------------------------------------------------------------------------
+| CENTRALIZED API ERROR HANDLING
+|--------------------------------------------------------------------------
+|
+| Keep rejected CORS origins from falling through to Express's generic
+| error page. Do not expose stack traces or internal error details.
+| Route/controller errors retain their original status when provided.
+|
+*/
+
+app.use((error, req, res, next) => {
+  if (res.headersSent) {
+    return next(error);
+  }
+
+  const isCorsError =
+    error && error.message === "Not allowed by CORS";
+
+  const statusCode = isCorsError
+    ? 403
+    : Number.isInteger(error?.status) &&
+        error.status >= 400 &&
+        error.status < 600
+      ? error.status
+      : 500;
+
+  if (statusCode >= 500) {
+    console.error("Unhandled API error:", error);
+  }
+
+  return res.status(statusCode).json({
+    success: false,
+    message: isCorsError
+      ? "Origin is not allowed"
+      : statusCode === 500
+        ? "Internal server error"
+        : error.message || "Request failed",
+  });
+});
 
 /*
 |--------------------------------------------------------------------------
