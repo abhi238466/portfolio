@@ -1325,3 +1325,51 @@ html.dark .navbar-mobile-panel {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* =========================================================
+   SUBTLE NAVBAR EDGE LIGHTING
+   Keeps the existing theme, layout and component colours.
+   ========================================================= */
+
+.navbar-container {
+  border-color: color-mix(
+    in srgb,
+    var(--navbar-accent, var(--app-accent, #8caa9a)) 30%,
+    var(--app-border, transparent)
+  );
+  animation: navbar-edge-glow 5.8s ease-in-out infinite;
+}
+
+@keyframes navbar-edge-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 18px 45px var(--app-shadow),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 0 0 1px color-mix(in srgb, var(--navbar-accent, #8caa9a) 5%, transparent),
+      0 0 9px color-mix(in srgb, var(--navbar-accent, #8caa9a) 9%, transparent);
+  }
+
+  50% {
+    box-shadow:
+      0 18px 45px var(--app-shadow),
+      inset 0 1px 0 rgba(255, 255, 255, 0.11),
+      0 0 0 1px color-mix(in srgb, var(--navbar-accent, #8caa9a) 15%, transparent),
+      0 0 15px color-mix(in srgb, var(--navbar-accent, #8caa9a) 17%, transparent);
+  }
+}
+
+/* A restrained text finish: improves clarity without changing text colours. */
+.navbar-brand-name,
+.navbar-nav-link,
+.navbar-mobile-link-label {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  text-shadow: 0 0 0.35px currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navbar-container {
+    animation: none;
+  }
+}

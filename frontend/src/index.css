@@ -46,6 +46,9 @@ body {
 
   font-family: inherit;
   line-height: 1.5;
+
+  /* Keep page colours under the control of the active theme. */
+  background: transparent;
 }
 
 /* Form controls should inherit the application's typography. */
@@ -81,15 +84,56 @@ img {
   height: auto;
 }
 
+/* Prevent long content from forcing its parent wider. */
+#root,
+main,
+section,
+article {
+  min-width: 0;
+}
+
 /* React application root. */
 #root {
   width: 100%;
   min-height: 100vh;
 }
 
+/* Keep native controls visually consistent with the UI. */
+button,
+input,
+textarea,
+select {
+  color: inherit;
+}
+
+/* Make keyboard navigation visible without changing
+   the appearance of controls during normal mouse use. */
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+/* Avoid the default tap flash on touch devices. */
+button,
+a,
+input,
+textarea,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* Respect users who request reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

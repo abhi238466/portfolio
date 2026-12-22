@@ -1325,3 +1325,261 @@ html.light .app-section-divider {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+
+/* =========================================================
+   FINAL PORTFOLIO PALETTE — BLACK + MUTED BLUE-SLATE
+   Keep the existing Navbar theme switch contract:
+   html.light = refined black / graphite theme
+   html.dark  = softened blue-charcoal theme
+   All components consume the shared tokens below.
+   ========================================================= */
+
+:root,
+html.light {
+  color-scheme: dark;
+
+  /* Black theme: deep neutral graphite, not washed-out white. */
+  --app-bg: #090b0b;
+  --app-bg-deep: #050707;
+
+  --app-text: #f0f3ef;
+  --app-text-soft: #d9e0da;
+  --app-text-muted: #aab5ad;
+  --app-text-faint: #7f8b83;
+
+  --app-surface: #111615;
+  --app-surface-soft: #171e1b;
+  --app-surface-raised: #1d2521;
+
+  --app-border: rgba(202, 220, 207, 0.16);
+  --app-border-soft: rgba(202, 220, 207, 0.09);
+
+  /* Restrained sage / teal accent complements timeline greens. */
+  --app-accent: #91b6a2;
+  --app-accent-strong: #b1cfbd;
+  --app-accent-soft: rgba(145, 182, 162, 0.13);
+
+  --app-coral: #91b6a2;
+  --app-coral-soft: #b1cfbd;
+  --app-peach: #8bb9b1;
+  --app-amber: #b6b18a;
+  --app-rose: #b5a4b2;
+  --app-mint: #a6cbb3;
+
+  --app-focus: #a8cbb7;
+  --app-selection: rgba(145, 182, 162, 0.25);
+  --app-on-accent: #0b110e;
+
+  --app-shadow: rgba(0, 0, 0, 0.48);
+  --app-card-shadow: 0 22px 58px rgba(0, 0, 0, 0.34);
+
+  color: var(--app-text);
+  background: var(--app-bg);
+}
+
+html.dark {
+  color-scheme: dark;
+
+  /* Blue mode remains recognisably blue, but less saturated. */
+  --app-bg: #101722;
+  --app-bg-deep: #0a1018;
+
+  --app-text: #eef2f4;
+  --app-text-soft: #d8e0e4;
+  --app-text-muted: #aab8bf;
+  --app-text-faint: #82939c;
+
+  --app-surface: #17212b;
+  --app-surface-soft: #1d2a34;
+  --app-surface-raised: #24323c;
+
+  --app-border: rgba(190, 211, 211, 0.16);
+  --app-border-soft: rgba(190, 211, 211, 0.09);
+
+  /* Desaturated slate-blue blended with soft green. */
+  --app-accent: #91aaa9;
+  --app-accent-strong: #b0c5bd;
+  --app-accent-soft: rgba(145, 170, 169, 0.14);
+
+  --app-coral: #91aaa9;
+  --app-coral-soft: #b0c5bd;
+  --app-peach: #83b7b0;
+  --app-amber: #b5bd9b;
+  --app-rose: #b5aebe;
+  --app-mint: #a4c9b2;
+
+  --app-focus: #a8c5bb;
+  --app-selection: rgba(145, 170, 169, 0.25);
+  --app-on-accent: #101817;
+
+  --app-shadow: rgba(0, 0, 0, 0.42);
+  --app-card-shadow: 0 22px 58px rgba(0, 0, 0, 0.32);
+
+  color: var(--app-text);
+  background: var(--app-bg);
+}
+
+/* Shared canvas and ambient lighting for both themes. */
+html,
+body {
+  color: var(--app-text);
+  background-color: var(--app-bg);
+  transition:
+    color 280ms ease,
+    background-color 280ms ease;
+}
+
+body {
+  background-image:
+    radial-gradient(
+      ellipse 68% 48% at 4% -8%,
+      rgba(120, 157, 139, 0.075),
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 52% 42% at 98% 10%,
+      rgba(101, 157, 153, 0.045),
+      transparent 70%
+    );
+  background-color: var(--app-bg);
+}
+
+html.dark body {
+  background-image:
+    radial-gradient(
+      ellipse 68% 48% at 4% -8%,
+      rgba(111, 143, 166, 0.10),
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 52% 42% at 98% 10%,
+      rgba(92, 151, 146, 0.065),
+      transparent 70%
+    );
+  background-color: var(--app-bg);
+}
+
+.app-shell,
+html.light .app-shell,
+html.dark .app-shell {
+  color: var(--app-text);
+  background: transparent;
+}
+
+.app-shell::before {
+  background:
+    radial-gradient(
+      ellipse,
+      rgba(119, 163, 143, 0.075),
+      transparent 70%
+    );
+  opacity: 0.72;
+}
+
+.app-shell::after {
+  background:
+    radial-gradient(
+      circle,
+      rgba(91, 151, 145, 0.055),
+      transparent 70%
+    );
+  opacity: 0.72;
+}
+
+/* Keep all shared text and controls legible after theme changes. */
+::selection {
+  color: var(--app-text);
+  background: var(--app-selection);
+}
+
+:focus-visible {
+  outline: 2px solid var(--app-focus);
+  outline-offset: 3px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--app-bg-deep);
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--app-text-muted) 34%, transparent);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--app-accent);
+}
+
+/* Navbar icons inherit the active theme's readable foreground. */
+.navbar-icon-button,
+.navbar-mobile-toggle {
+  color: var(--app-text);
+}
+
+.navbar-icon-button svg,
+.navbar-mobile-toggle svg {
+  color: currentColor;
+  stroke: currentColor;
+}
+
+/* Shared loading and authentication surfaces follow the same palette. */
+.public-data-loading,
+.admin-route-loading {
+  color: var(--app-text);
+  background:
+    radial-gradient(
+      ellipse 58% 48% at 8% 0%,
+      var(--app-accent-soft),
+      transparent 70%
+    ),
+    var(--app-bg);
+}
+
+.public-data-loading-card,
+.admin-route-loading-card {
+  color: var(--app-text);
+  background: var(--app-surface-raised);
+  border-color: var(--app-border);
+  box-shadow: 0 28px 76px var(--app-shadow);
+}
+
+.public-data-loading-brand,
+.admin-route-loading-icon {
+  color: var(--app-accent);
+  border-color: var(--app-border);
+  background: var(--app-accent-soft);
+}
+
+.public-data-loading-spinner,
+.admin-route-loading-spinner {
+  border-color: var(--app-border);
+  border-top-color: var(--app-accent);
+  border-right-color: var(--app-peach);
+}
+
+.public-data-loading-card h1,
+.admin-route-loading-card h1 {
+  color: var(--app-text);
+}
+
+.public-data-loading-card p,
+.admin-route-loading-card p {
+  color: var(--app-text-muted);
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  html.light,
+  html.dark {
+    --app-text-muted: #c3cec7;
+    --app-border: rgba(224, 239, 229, 0.28);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body {
+    transition-duration: 0.01ms !important;
+  }
+}
