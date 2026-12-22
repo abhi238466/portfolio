@@ -110,9 +110,9 @@ const dashboardSections = [
     description:
       "Create and manage custom portfolio sections, items, fields, links and media.",
     icon: Blocks,
-    status: "Coming next",
+    status: "Ready",
     route: "/admin/dynamic-sections",
-    available: false,
+    available: true,
   },
 ];
 
@@ -236,11 +236,10 @@ function AdminDashboard() {
 
     try {
       const response = await fetch(
-        `${
-          import.meta.env
-            .VITE_API_BASE_URL ||
-          "http://localhost:5000"
-        }/api/admin/logout`,
+        `${String(
+          import.meta.env.VITE_API_BASE_URL ||
+            "http://localhost:5000"
+        ).replace(/\/+$/, "")}/api/admin/logout`,
         {
           method: "POST",
           credentials: "include",

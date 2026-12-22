@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DynamicFieldEditor from "../components/DynamicFieldEditor";
 import DynamicTimeline from "../components/DynamicTimeline";
 import "./AdminDynamicSections.css";
@@ -43,7 +43,9 @@ import "./AdminDynamicSections.css";
 */
 
 const API_BASE = String(
-  import.meta.env.VITE_API_URL || "http://localhost:5000"
+  import.meta.env.VITE_API_BASE_URL ||
+    import.meta.env.VITE_API_URL ||
+    "http://localhost:5000"
 ).replace(/\/+$/, "");
 
 const API_ROOT = `${API_BASE}/api/admin/dynamic-sections`;
@@ -78,7 +80,8 @@ const EMPTY_TIMELINE = {
   enabled: false,
   startDate: "",
   endDate: "",
-  isOngoing: false,startLabel: "Started",
+  isOngoing: false,
+  startLabel: "Started",
   endLabel: "Completed",
   description: "",
 };
@@ -107,20 +110,37 @@ const unwrapData = (payload) => payload?.data?.data || payload?.data || payload;
 const request = async (path, options = {}) => {
   const isFormData =
     typeof FormData !== "undefined" && options.body instanceof FormData;
+  const hasBody = options.body !== undefined && options.body !== null;
+
+  const headers = {
+    Accept: "application/json",
+    ...(hasBody && !isFormData
+      ? { "Content-Type": "application/json" }
+      : {}),
+    ...(options.headers || {}),
+  };
 
   const response = await fetch(`${API_ROOT}${path}`, {
-    credentials: "include",
     ...options,
-    headers: {
-      ...(isFormData ? {} : { "Content-Type": "application/json" }),
-      ...(options.headers || {}),
-    },
+    credentials: "include",
+    headers,
   });
 
   const contentType = response.headers.get("content-type") || "";
-  const payload = contentType.includes("application/json")
-    ? await response.json()
-    : { message: await response.text() };
+  let payload = null;
+
+  if (response.status !== 204) {
+    if (contentType.toLowerCase().includes("application/json")) {
+      try {
+        payload = await response.json();
+      } catch {
+        throw new Error("The server returned an invalid JSON response.");
+      }
+    } else {
+      const message = await response.text();
+      payload = message ? { message } : {};
+    }
+  }
 
   if (!response.ok || payload?.success === false) {
     throw new Error(
@@ -130,7 +150,7 @@ const request = async (path, options = {}) => {
     );
   }
 
-  return unwrapData(payload);
+  return unwrapData(payload || {});
 };
 
 const jsonRequest = (method, body) => ({
@@ -140,6 +160,8 @@ const jsonRequest = (method, body) => ({
 
 const slugify = (value) =>
   String(value || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
@@ -154,13 +176,26 @@ const normalizeSection = (section) => ({
   fields: safeArray(section?.fields),
 });
 
+const normalizeItemValues = (values) => {
+  // The backend stores values as [{ fieldKey, value }]. Keep the
+  // form state as a keyed object so controlled inputs stay simple.
+  if (Array.isArray(values)) {
+    return values.reduce((result, entry) => {
+      if (entry?.fieldKey) result[entry.fieldKey] = entry.value;
+      return result;
+    }, {});
+  }
+
+  // Backward compatibility for any older object-shaped API response.
+  if (values && typeof values === "object") return values;
+
+  return {};
+};
+
 const normalizeItem = (item) => ({
   ...EMPTY_ITEM,
   ...(item || {}),
-  values:
-    item?.values && typeof item.values === "object" && !Array.isArray(item.values)
-      ? item.values
-      : {},
+  values: normalizeItemValues(item?.values),
   links: safeArray(item?.links),
   media: safeArray(item?.media),
   timeline: { ...EMPTY_TIMELINE, ...(item?.timeline || {}) },
@@ -175,6 +210,19 @@ const formatDate = (value) => {
     month: "short",
     year: "numeric",
   });
+};
+
+const toDateInputValue = (value) => {
+  if (!value) return "";
+
+  if (typeof value === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+    return value;
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+
+  return date.toISOString().slice(0, 10);
 };
 
 const getFieldValue = (item, field) => {
@@ -218,6 +266,10 @@ const DynamicSectionsAdmin = () => {
   const [pageNotice, setPageNotice] = useState("");
   const [itemSearch, setItemSearch] = useState("");
 
+  const sectionsRequestId = useRef(0);
+  const itemsRequestId = useRef(0);
+  const noticeTimeoutId = useRef(null);
+
   const selectedSection = useMemo(
     () => sections.find((section) => getId(section) === selectedSectionId) || null,
     [sections, selectedSectionId]
@@ -252,11 +304,14 @@ const DynamicSectionsAdmin = () => {
   }, [items, itemSearch]);
 
   const loadSections = useCallback(async (preferredId = "") => {
+    const requestId = ++sectionsRequestId.current;
     setLoadingSections(true);
     setPageError("");
 
     try {
       const data = await request("");
+      if (requestId !== sectionsRequestId.current) return;
+
       const nextSections = safeArray(data?.sections).map(normalizeSection);
       setSections(nextSections);
 
@@ -275,15 +330,22 @@ const DynamicSectionsAdmin = () => {
         return getId(nextSections[0]);
       });
     } catch (error) {
-      setPageError(getErrorMessage(error, "Unable to load dynamic sections."));
+      if (requestId === sectionsRequestId.current) {
+        setPageError(getErrorMessage(error, "Unable to load dynamic sections."));
+      }
     } finally {
-      setLoadingSections(false);
+      if (requestId === sectionsRequestId.current) {
+        setLoadingSections(false);
+      }
     }
   }, []);
 
   const loadItems = useCallback(async (sectionId) => {
+    const requestId = ++itemsRequestId.current;
+
     if (!sectionId) {
       setItems([]);
+      setLoadingItems(false);
       return;
     }
 
@@ -292,12 +354,17 @@ const DynamicSectionsAdmin = () => {
 
     try {
       const data = await request(`/${encodeURIComponent(sectionId)}/items`);
+      if (requestId !== itemsRequestId.current) return;
       setItems(safeArray(data?.items).map(normalizeItem));
     } catch (error) {
-      setItems([]);
-      setPageError(getErrorMessage(error, "Unable to load section items."));
+      if (requestId === itemsRequestId.current) {
+        setItems([]);
+        setPageError(getErrorMessage(error, "Unable to load section items."));
+      }
     } finally {
-      setLoadingItems(false);
+      if (requestId === itemsRequestId.current) {
+        setLoadingItems(false);
+      }
     }
   }, []);
 
@@ -315,8 +382,28 @@ const DynamicSectionsAdmin = () => {
 
   const notify = (message) => {
     setPageNotice(message);
-    window.setTimeout(() => setPageNotice(""), 3500);
+
+    if (noticeTimeoutId.current) {
+      window.clearTimeout(noticeTimeoutId.current);
+    }
+
+    noticeTimeoutId.current = window.setTimeout(() => {
+      setPageNotice("");
+      noticeTimeoutId.current = null;
+    }, 3500);
   };
+
+  useEffect(
+    () => () => {
+      sectionsRequestId.current += 1;
+      itemsRequestId.current += 1;
+
+      if (noticeTimeoutId.current) {
+        window.clearTimeout(noticeTimeoutId.current);
+      }
+    },
+    []
+  );
 
   const openCreateSection = () => {
     setEditingSectionId("");
@@ -330,6 +417,10 @@ const DynamicSectionsAdmin = () => {
 
   const openEditSection = async (section) => {
     const sectionId = getId(section);
+    if (!sectionId) {
+      setPageError("Unable to identify the selected section.");
+      return;
+    }
     setPageError("");
 
     try {
@@ -387,6 +478,7 @@ const DynamicSectionsAdmin = () => {
 
   const deleteSection = async (section) => {
     const sectionId = getId(section);
+    if (!sectionId) return;
     const confirmed = window.confirm(
       `Delete "${section.title}" and all its items? This cannot be undone.`
     );
@@ -470,6 +562,10 @@ const DynamicSectionsAdmin = () => {
 
   const openEditItem = async (item) => {
     const itemId = getId(item);
+    if (!itemId) {
+      setPageError("Unable to identify the selected item.");
+      return;
+    }
     setPageError("");
 
     try {
@@ -488,9 +584,23 @@ const DynamicSectionsAdmin = () => {
 
     const requiredMissing = activeFields.find((field) => {
       if (!field.isRequired) return false;
-      if (["single-image", "multiple-images", "single-link", "multiple-links"].includes(field.type)) {
-        return false;
+
+      if (field.type === "single-link" || field.type === "multiple-links") {
+        return !safeArray(itemDraft.links).some(
+          (link) => link.fieldKey === field.key && String(link.url || "").trim()
+        );
       }
+
+      if (field.type === "single-image" || field.type === "multiple-images") {
+        // New items must be saved once before the image-upload endpoint can
+        // associate Cloudinary assets with an item ID.
+        if (!editingItemId) return false;
+
+        return !safeArray(itemDraft.media).some(
+          (media) => media.fieldKey === field.key && media.publicId
+        );
+      }
+
       const value = itemDraft.values?.[field.key];
       return value === undefined || value === null || String(value).trim() === "";
     });
@@ -500,16 +610,63 @@ const DynamicSectionsAdmin = () => {
       return;
     }
 
+    const invalidUrlField = activeFields.find((field) => {
+      if (field.type !== "url") return false;
+      const value = String(itemDraft.values?.[field.key] || "").trim();
+      if (!value) return false;
+
+      try {
+        const parsed = new URL(value);
+        return !["http:", "https:"].includes(parsed.protocol) || !parsed.hostname;
+      } catch {
+        return true;
+      }
+    });
+
+    if (invalidUrlField) {
+      setPageError(`${invalidUrlField.label} must be a valid HTTP or HTTPS URL.`);
+      return;
+    }
+
+    const timeline = itemDraft.timeline?.enabled
+      ? itemDraft.timeline
+      : { enabled: false };
+
+    if (timeline.enabled) {
+      if (!timeline.startDate) {
+        setPageError("Timeline start date is required.");
+        return;
+      }
+
+      if (!timeline.isOngoing && !timeline.endDate) {
+        setPageError("Timeline end date is required unless the item is ongoing.");
+        return;
+      }
+
+      if (
+        !timeline.isOngoing &&
+        timeline.endDate < timeline.startDate
+      ) {
+        setPageError("Timeline end date cannot be earlier than its start date.");
+        return;
+      }
+    }
+
     const payload = {
       title: itemDraft.title.trim(),
       subtitle: itemDraft.subtitle.trim(),
       description: itemDraft.description.trim(),
-      values: itemDraft.values || {},
-      links: itemDraft.links || [],
-      media: itemDraft.media || [],
-      timeline: itemDraft.timeline?.enabled
-        ? itemDraft.timeline
-        : { enabled: false },
+      // Backend contract: [{ fieldKey, value }], not a plain object.
+      values: activeFields.map((field) => ({
+        fieldKey: field.key,
+        value:
+          itemDraft.values?.[field.key] !== undefined
+            ? itemDraft.values[field.key]
+            : field.defaultValue ?? null,
+      })),
+      links: safeArray(itemDraft.links),
+      media: safeArray(itemDraft.media),
+      timeline,
       isVisible: Boolean(itemDraft.isVisible),
       isActive: Boolean(itemDraft.isActive),
       isFeatured: Boolean(itemDraft.isFeatured),
@@ -546,8 +703,10 @@ const DynamicSectionsAdmin = () => {
 
   const deleteItem = async (item) => {
     const itemId = getId(item);
+    if (!itemId) return;
     if (!window.confirm(`Delete "${item.title || "this item"}"?`)) return;
 
+    setPageError("");
     try {
       await request(`/items/${encodeURIComponent(itemId)}`, { method: "DELETE" });
       setItems((current) => current.filter((entry) => getId(entry) !== itemId));
@@ -644,6 +803,7 @@ const DynamicSectionsAdmin = () => {
     if (!editingItemId || !media?.publicId) return;
     if (!window.confirm("Delete this image permanently?")) return;
 
+    setPageError("");
     try {
       const data = await request(`/items/${encodeURIComponent(editingItemId)}/images`, {
         method: "DELETE",
@@ -777,7 +937,11 @@ const DynamicSectionsAdmin = () => {
           <div className="dynamic-admin__media-grid">
             {media.map((entry) => (
               <div className="dynamic-admin__media-thumb" key={entry.publicId}>
-                <img src={entry.secureUrl} alt={entry.altText || field.label} />
+                {entry.secureUrl ? (
+                  <img src={entry.secureUrl} alt={entry.altText || field.label} />
+                ) : (
+                  <span className="dynamic-admin__media-missing">Image unavailable</span>
+                )}
                 <button type="button" onClick={() => deleteImage(entry)}>×</button>
               </div>
             ))}
@@ -796,7 +960,7 @@ const DynamicSectionsAdmin = () => {
         {...common}
         type={inputType}
         placeholder={field.placeholder || ""}
-        value={value}
+        value={field.type === "date" ? toDateInputValue(value) : value}
         onChange={(event) =>
           updateItemValue(
             field.key,
@@ -965,15 +1129,20 @@ const DynamicSectionsAdmin = () => {
                 </div>
               ) : (
                 <div className="dynamic-admin__item-grid">
-                  {filteredItems.map((item, index) => (
+                  {filteredItems.map((item) => {
+                    const itemIndex = items.findIndex(
+                      (entry) => getId(entry) === getId(item)
+                    );
+
+                    return (
                     <article className="dynamic-admin__item-card" key={getId(item)}>
                       <div className="dynamic-admin__item-card-top">
                         <span className={item.isVisible && item.isActive ? "is-on" : "is-off"}>
                           {item.isVisible && item.isActive ? "Public" : "Hidden"}
                         </span>
                         <div className="dynamic-admin__item-order">
-                          <button type="button" disabled={index === 0} onClick={() => moveItem(index, -1)} aria-label="Move item up">↑</button>
-                          <button type="button" disabled={index === filteredItems.length - 1 || Boolean(itemSearch)} onClick={() => moveItem(index, 1)} aria-label="Move item down">↓</button>
+                          <button type="button" disabled={Boolean(itemSearch) || itemIndex <= 0} onClick={() => moveItem(itemIndex, -1)} aria-label="Move item up">↑</button>
+                          <button type="button" disabled={Boolean(itemSearch) || itemIndex < 0 || itemIndex === items.length - 1} onClick={() => moveItem(itemIndex, 1)} aria-label="Move item down">↓</button>
                         </div>
                       </div>
                       <h4>{item.title || item.subtitle || "Untitled item"}</h4>
@@ -1005,7 +1174,8 @@ const DynamicSectionsAdmin = () => {
                         <button type="button" className="is-danger" onClick={() => deleteItem(item)}>Delete</button>
                       </div>
                     </article>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </>
@@ -1159,7 +1329,7 @@ const DynamicSectionsAdmin = () => {
                     <p>Fields are generated from this section's configuration.</p>
                   </div>
                   <div className="dynamic-admin__form-grid">
-                    {activeFields.filter((field) => field.isVisible !== false).map((field) => (
+                    {activeFields.map((field) => (
                       <label className="dynamic-admin__generated-field" key={field.key}>
                         <span>{field.label}{field.isRequired ? " *" : ""}</span>
                         {renderFieldInput(field)}
@@ -1197,7 +1367,7 @@ const DynamicSectionsAdmin = () => {
                         Start date *
                         <input
                           type="date"
-                          value={itemDraft.timeline.startDate || ""}
+                          value={toDateInputValue(itemDraft.timeline.startDate)}
                           onChange={(event) => setItemDraft((current) => ({
                             ...current,
                             timeline: { ...current.timeline, startDate: event.target.value },
@@ -1209,7 +1379,7 @@ const DynamicSectionsAdmin = () => {
                         End date
                         <input
                           type="date"
-                          value={itemDraft.timeline.endDate || ""}
+                          value={toDateInputValue(itemDraft.timeline.endDate)}
                           disabled={Boolean(itemDraft.timeline.isOngoing)}
                           onChange={(event) => setItemDraft((current) => ({
                             ...current,
