@@ -1811,9 +1811,19 @@ const DynamicSectionsAdmin = () => {
               </div>
               <button type="button" onClick={() => setPreviewOpen(false)} aria-label="Close preview">×</button>
             </div>
-            <div className="dynamic-admin__preview-content">
+            <div
+              className="dynamic-admin__preview-content"
+              style={{ minWidth: 0, maxWidth: "100%", boxSizing: "border-box" }}
+            >
               {itemDraft.subtitle ? <h3>{itemDraft.subtitle}</h3> : null}
-              {itemDraft.description ? <p>{itemDraft.description}</p> : null}
+              {itemDraft.description ? (
+                <p
+                  className="dynamic-admin__preview-text"
+                  style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", wordBreak: "normal", textAlign: "left", minWidth: 0, maxWidth: "100%" }}
+                >
+                  {itemDraft.description}
+                </p>
+              ) : null}
               {activeFields.map((field) => {
                 const value = getPreviewValue(field);
                 if (value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length)) return null;
@@ -1821,9 +1831,26 @@ const DynamicSectionsAdmin = () => {
                   <div className="dynamic-admin__preview-field" key={field.key}>
                     <strong>{field.label}</strong>
                     {field.type === "single-link" ? (
-                      <a href={value.url} target="_blank" rel="noreferrer">{value.label || value.url}</a>
+                      <a
+                        className="dynamic-admin__preview-text"
+                        href={value.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", wordBreak: "normal", textAlign: "left", minWidth: 0, maxWidth: "100%" }}
+                      >
+                        {value.label || value.url}
+                      </a>
                     ) : field.type === "multiple-links" ? (
-                      <div>{value.map((link, index) => <a key={`${link.url}-${index}`} href={link.url} target="_blank" rel="noreferrer">{link.label || link.url}</a>)}</div>
+                      <div
+                        className="dynamic-admin__preview-text"
+                        style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", wordBreak: "normal", textAlign: "left", minWidth: 0, maxWidth: "100%" }}
+                      >
+                        {value.map((link, index) => (
+                          <a key={`${link.url}-${index}`} href={link.url} target="_blank" rel="noreferrer">
+                            {link.label || link.url}
+                          </a>
+                        ))}
+                      </div>
                     ) : field.type === "single-image" ? (
                       value.secureUrl ? <img src={value.secureUrl} alt={value.altText || field.label} /> : <span>Image unavailable</span>
                     ) : field.type === "multiple-images" ? (
@@ -1835,7 +1862,12 @@ const DynamicSectionsAdmin = () => {
                     ) : field.type === "checkbox" ? (
                       <span>{value ? "Yes" : "No"}</span>
                     ) : (
-                      <span>{String(value)}</span>
+                      <span
+                        className="dynamic-admin__preview-text"
+                        style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", wordBreak: "normal", textAlign: "left", minWidth: 0, maxWidth: "100%" }}
+                      >
+                        {String(value)}
+                      </span>
                     )}
                   </div>
                 );

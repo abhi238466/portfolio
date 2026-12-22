@@ -1529,3 +1529,190 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+
+/* --------------------------------------------------------------------------
+   Final content-wrapping and responsive overflow safeguards
+   -------------------------------------------------------------------------- */
+.dynamic-admin,
+.dynamic-admin__layout,
+.dynamic-admin__workspace,
+.dynamic-admin__modal,
+.dynamic-admin__preview-modal,
+.dynamic-admin__preview-content,
+.dynamic-admin__preview-field {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dynamic-admin__preview-content {
+  width: 100%;
+  padding-inline: clamp(0.9rem, 3vw, 1.6rem);
+  text-align: left;
+}
+
+.dynamic-admin__preview-field {
+  width: 100%;
+  padding-inline: 0;
+  text-align: left;
+}
+
+.dynamic-admin__preview-content > p,
+.dynamic-admin__preview-field > span,
+.dynamic-admin__preview-field > pre,
+.dynamic-admin__preview-field .dynamic-admin__preview-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  text-align: left;
+}
+
+.dynamic-admin__preview-field > pre {
+  max-width: 100%;
+  margin: 0;
+  font: inherit;
+}
+
+.dynamic-admin__preview-field > a,
+.dynamic-admin__preview-field > div,
+.dynamic-admin__preview-field a {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.dynamic-admin__preview-images,
+.dynamic-admin__preview-images img,
+.dynamic-admin__item-card,
+.dynamic-admin__item-values,
+.dynamic-admin__generated-field,
+.dynamic-admin__form-grid,
+.dynamic-admin__link-editor {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dynamic-admin__form-grid input,
+.dynamic-admin__form-grid textarea,
+.dynamic-admin__generated-field > input,
+.dynamic-admin__generated-field > select,
+.dynamic-admin__generated-field > textarea,
+.dynamic-admin__link-editor input {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dynamic-admin__page-header > *,
+.dynamic-admin__section-header > *,
+.dynamic-admin__items-heading > *,
+.dynamic-admin__modal-header > *,
+.dynamic-admin__modal-actions > * {
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .dynamic-admin__preview-content {
+    padding-inline: 0.9rem;
+  }
+
+  .dynamic-admin__preview-field {
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .dynamic-admin__preview-content {
+    padding-inline: 0.75rem;
+  }
+
+  .dynamic-admin__preview-field > span,
+  .dynamic-admin__preview-field > pre,
+  .dynamic-admin__preview-content > p {
+    font-size: 0.84rem;
+    line-height: 1.65;
+  }
+}
+
+
+/* --------------------------------------------------------------------------
+   Unified preview text alignment
+   Keep equal left/right breathing room for every item field and every
+   configured field, including multiline titles, subtitles and descriptions.
+   -------------------------------------------------------------------------- */
+.dynamic-admin__preview-content > h3,
+.dynamic-admin__preview-content > p,
+.dynamic-admin__preview-field,
+.dynamic-admin__preview-field > strong,
+.dynamic-admin__preview-field > span,
+.dynamic-admin__preview-field > a,
+.dynamic-admin__preview-field > div,
+.dynamic-admin__preview-field > pre,
+.dynamic-admin__preview-field .dynamic-admin__preview-text {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-inline: 0;
+  padding-inline: clamp(0.75rem, 2vw, 1.15rem);
+  text-align: left;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.dynamic-admin__preview-content > h3,
+.dynamic-admin__preview-content > p,
+.dynamic-admin__preview-field > span,
+.dynamic-admin__preview-field > div,
+.dynamic-admin__preview-field > pre,
+.dynamic-admin__preview-field .dynamic-admin__preview-text {
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+
+/* Avoid flex layout squeezing text blocks inside configured fields. */
+.dynamic-admin__preview-field > div:not(.dynamic-admin__preview-images) {
+  display: block;
+}
+
+.dynamic-admin__preview-field > a {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-admin__preview-field > strong {
+  display: block;
+  line-height: 1.45;
+}
+
+.dynamic-admin__preview-images {
+  padding-inline: clamp(0.75rem, 2vw, 1.15rem);
+}
+
+@media (max-width: 760px) {
+  .dynamic-admin__preview-content > h3,
+  .dynamic-admin__preview-content > p,
+  .dynamic-admin__preview-field > strong,
+  .dynamic-admin__preview-field > span,
+  .dynamic-admin__preview-field > a,
+  .dynamic-admin__preview-field > div,
+  .dynamic-admin__preview-field > pre,
+  .dynamic-admin__preview-field .dynamic-admin__preview-text,
+  .dynamic-admin__preview-images {
+    padding-inline: 0.75rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .dynamic-admin__preview-content > h3,
+  .dynamic-admin__preview-content > p,
+  .dynamic-admin__preview-field > strong,
+  .dynamic-admin__preview-field > span,
+  .dynamic-admin__preview-field > a,
+  .dynamic-admin__preview-field > div,
+  .dynamic-admin__preview-field > pre,
+  .dynamic-admin__preview-field .dynamic-admin__preview-text,
+  .dynamic-admin__preview-images {
+    padding-inline: 0.65rem;
+  }
+}

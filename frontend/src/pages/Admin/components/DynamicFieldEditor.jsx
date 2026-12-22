@@ -361,13 +361,21 @@ const DynamicFieldEditor = ({
       }
     }
 
-    if (
-      TEXT_LIMIT_TYPES.has(draft.type) &&
-      draft.minLength !== null &&
-      draft.maxLength !== null &&
-      Number(draft.minLength) > Number(draft.maxLength)
-    ) {
-      return "Minimum length, maximum length se zyada nahi ho sakti.";
+    if (TEXT_LIMIT_TYPES.has(draft.type)) {
+      const minLength = toNullableNumber(draft.minLength);
+      const maxLength = toNullableNumber(draft.maxLength);
+
+      if (minLength !== null && (!Number.isInteger(minLength) || minLength < 0)) {
+        return "Minimum length 0 ya usse bada poora number hona chahiye.";
+      }
+
+      if (maxLength !== null && (!Number.isInteger(maxLength) || maxLength < 0)) {
+        return "Maximum length 0 ya usse bada poora number hona chahiye.";
+      }
+
+      if (minLength !== null && maxLength !== null && minLength > maxLength) {
+        return "Minimum length, maximum length se zyada nahi ho sakti.";
+      }
     }
 
     if (
@@ -567,7 +575,9 @@ const DynamicFieldEditor = ({
 
                   <div className="dynamic-field-editor__item-copy">
                     <div className="dynamic-field-editor__item-title-row">
-                      <strong>{field.label || "Untitled field"}</strong>
+                      <strong className="dynamic-field-editor__item-title">
+                        {field.label || "Untitled field"}
+                      </strong>
                       {field.isRequired ? (
                         <span className="dynamic-field-editor__tag required">Required</span>
                       ) : null}
@@ -803,6 +813,7 @@ const DynamicFieldEditor = ({
                     <input
                       type="number"
                       min="0"
+                      step="1"
                       value={draft.minLength ?? ""}
                       onChange={(event) =>
                         updateDraft("minLength", toNullableNumber(event.target.value))
@@ -814,7 +825,8 @@ const DynamicFieldEditor = ({
                     <span>Maximum length</span>
                     <input
                       type="number"
-                      min="1"
+                      min="0"
+                      step="1"
                       value={draft.maxLength ?? ""}
                       onChange={(event) =>
                         updateDraft("maxLength", toNullableNumber(event.target.value))
