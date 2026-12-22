@@ -1003,3 +1003,45 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Page header navigation */
+.dynamic-admin__page-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dynamic-admin__back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid var(--da-border, rgba(42, 35, 30, 0.09));
+  border-radius: 9px;
+  background: var(--da-surface, #fffdfa);
+  color: var(--da-muted, #6f6861);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+
+.dynamic-admin__back-button span:first-child {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.dynamic-admin__back-button:hover {
+  color: var(--da-primary, #ff6f5b);
+  border-color: var(--da-primary, #ff6f5b);
+  background: var(--da-soft, #faf7f2);
+}
+
+.dynamic-admin__back-button:focus-visible {
+  outline: 3px solid rgba(255, 111, 91, 0.2);
+  outline-offset: 2px;
+}

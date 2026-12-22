@@ -121,7 +121,7 @@ const DynamicFieldEditor = ({
   fields = [],
   onChange,
   disabled = false,
-  maxFields = 40,
+  maxFields = 50,
   className = "",
 }) => {
   const normalizedFields = useMemo(
@@ -185,7 +185,7 @@ const DynamicFieldEditor = ({
 
   const closeEditor = () => {
     setEditingIndex(null);
-    setIsEditorOpen(true);
+    setIsEditorOpen(false);
     setDraft(createEmptyField(draftFields.length));
     setOptionLabel("");
     setOptionValue("");

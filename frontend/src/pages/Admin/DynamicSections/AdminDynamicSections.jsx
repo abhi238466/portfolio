@@ -677,23 +677,48 @@ const DynamicSectionsAdmin = () => {
     setPageError("");
 
     try {
-      const data = editingItemId
-        ? await request(`/items/${encodeURIComponent(editingItemId)}`, jsonRequest("PATCH", payload))
-        : await request(`/${encodeURIComponent(selectedSectionId)}/items`, jsonRequest("POST", payload));
+      const isCreatingItem = !editingItemId;
+      const data = isCreatingItem
+        ? await request(
+            `/${encodeURIComponent(selectedSectionId)}/items`,
+            jsonRequest("POST", payload)
+          )
+        : await request(
+            `/items/${encodeURIComponent(editingItemId)}`,
+            jsonRequest("PATCH", payload)
+          );
 
       const savedItem = normalizeItem(data?.item);
-      setItemModalOpen(false);
-      setItemDraft(EMPTY_ITEM);
-      notify(editingItemId ? "Item updated." : "Item created.");
-      await loadItems(selectedSectionId);
-      if (getId(savedItem)) {
-        setItems((current) => {
-          const exists = current.some((entry) => getId(entry) === getId(savedItem));
-          return exists
-            ? current.map((entry) => getId(entry) === getId(savedItem) ? savedItem : entry)
-            : [...current, savedItem];
-        });
+      const savedItemId = getId(savedItem);
+
+      if (!savedItemId) {
+        throw new Error(
+          "Item save response mein item ID nahi mili. Backend response verify karein."
+        );
       }
+
+      if (isCreatingItem) {
+        // Keep the editor open after the first save. The newly-created item
+        // now has an ID, so its image fields can upload to Cloudinary.
+        setEditingItemId(savedItemId);
+        setItemDraft(savedItem);
+        notify("Item created. Ab aap isi form mein images upload kar sakte hain.");
+      } else {
+        setItemModalOpen(false);
+        setEditingItemId("");
+        setItemDraft(EMPTY_ITEM);
+        notify("Item updated.");
+      }
+
+      await loadItems(selectedSectionId);
+      setItems((current) => {
+        const exists = current.some((entry) => getId(entry) === savedItemId);
+        return exists
+          ? current.map((entry) =>
+              getId(entry) === savedItemId ? savedItem : entry
+            )
+          : [...current, savedItem];
+      });
     } catch (error) {
       setPageError(getErrorMessage(error, "Unable to save item."));
     } finally {
@@ -882,11 +907,21 @@ const DynamicSectionsAdmin = () => {
             onClick={() => {
               const current = [...(itemDraft.links || [])];
               const label = window.prompt("Link label (e.g. Official Website)");
-              if (!label) return;
+              if (!label || !label.trim()) return;
               const url = window.prompt("Full URL (https://...)");
-              if (!url) return;
-              current.push({ fieldKey: field.key, label: label.trim(), url: url.trim() });
-              setItemDraft((previous) => ({ ...previous, links: current }));
+              if (!url || !url.trim()) return;
+
+              let nextLinks = current;
+              if (field.type === "single-link") {
+                nextLinks = current.filter((entry) => entry.fieldKey !== field.key);
+              }
+
+              nextLinks.push({
+                fieldKey: field.key,
+                label: label.trim(),
+                url: url.trim(),
+              });
+              setItemDraft((previous) => ({ ...previous, links: nextLinks }));
             }}
             disabled={saving}
           >
@@ -919,7 +954,11 @@ const DynamicSectionsAdmin = () => {
       return (
         <div className="dynamic-admin__media-editor">
           <label className="dynamic-admin__upload-button">
-            {uploadingField === field.key ? "Uploading..." : "Choose image"}
+            {uploadingField === field.key
+              ? "Uploading..."
+              : field.type === "multiple-images"
+                ? "Choose images"
+                : "Choose image"}
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -932,8 +971,17 @@ const DynamicSectionsAdmin = () => {
             />
           </label>
           {!editingItemId ? (
-            <small>Item ko pehle save karein; phir image upload enable hoga.</small>
-          ) : null}
+            <small>
+              Pehle item ko ek baar save karein. Save ke baad isi form mein image upload,
+              preview aur delete options enable ho jayenge.
+            </small>
+          ) : (
+            <small>
+              {field.type === "multiple-images"
+                ? "Aap ek ya ek saath multiple images upload kar sakte hain."
+                : "Ek image upload karein. Nayi image upload karne par single-image field replace ho sakta hai."}
+            </small>
+          )}
           <div className="dynamic-admin__media-grid">
             {media.map((entry) => (
               <div className="dynamic-admin__media-thumb" key={entry.publicId}>
@@ -988,7 +1036,19 @@ const DynamicSectionsAdmin = () => {
   return (
     <main className="dynamic-admin">
       <header className="dynamic-admin__page-header">
-        <div>
+        <div className="dynamic-admin__page-heading">
+          <button
+            type="button"
+            className="dynamic-admin__back-button"
+            onClick={() => {
+              window.location.href = "/admin/dashboard";
+            }}
+            aria-label="Back to admin dashboard"
+            title="Back to dashboard"
+          >
+            <span aria-hidden="true">←</span>
+            <span>Back to dashboard</span>
+          </button>
           <span className="dynamic-admin__eyebrow">Portfolio CMS</span>
           <h1>Dynamic Sections</h1>
           <p>Create reusable portfolio sections and manage their content without adding new page-specific code.</p>
