@@ -387,9 +387,24 @@ const normalizeFieldDefinitions = (fields = []) => {
       );
     }
 
-    if (type !== "select" && options.length > 0) {
+    // Checkbox fields may be simple Boolean toggles OR configurable choices.
+    // When options are supplied, checkboxMode controls single vs multiple choice.
+    if (!["select", "checkbox"].includes(type) && options.length > 0) {
       throw createServiceError(
-        `Only select fields can define options. Field "${label}" is not a select field.`
+        `Only select and checkbox fields can define options. Field "${label}" is not a choice field.`
+      );
+    }
+
+    if (type === "checkbox" && options.length > 0 && rawField.checkboxMode &&
+        !["single", "multiple"].includes(rawField.checkboxMode)) {
+      throw createServiceError(
+        `Checkbox field "${label}" mode must be "single" or "multiple".`
+      );
+    }
+
+    if (type === "checkbox" && options.length === 0 && rawField.checkboxMode) {
+      throw createServiceError(
+        `Checkbox field "${label}" cannot define a selection mode without options.`
       );
     }
 
@@ -429,27 +444,18 @@ const normalizeFieldDefinitions = (fields = []) => {
       );
     }
 
-    const minValue =
-      rawField.minValue === undefined ||
-      rawField.minValue === null ||
-      rawField.minValue === ""
-        ? null
-        : normalizeNumber(
-            rawField.minValue,
-            `${label} minimum value`,
-            0
-          );
+    // Bounds themselves may be negative (e.g. temperature or financial values).
+    const normalizeNumericBound = (value, boundName) => {
+      if (value === undefined || value === null || value === "") return null;
+      const number = Number(value);
+      if (!Number.isFinite(number)) {
+        throw createServiceError(`${label} ${boundName} must be a valid number.`);
+      }
+      return number;
+    };
 
-    const maxValue =
-      rawField.maxValue === undefined ||
-      rawField.maxValue === null ||
-      rawField.maxValue === ""
-        ? null
-        : normalizeNumber(
-            rawField.maxValue,
-            `${label} maximum value`,
-            0
-          );
+    const minValue = normalizeNumericBound(rawField.minValue, "minimum value");
+    const maxValue = normalizeNumericBound(rawField.maxValue, "maximum value");
 
     if (
       minValue !== null &&
@@ -491,6 +497,15 @@ const normalizeFieldDefinitions = (fields = []) => {
       minValue,
       maxValue,
       options,
+      checkboxMode:
+        type === "checkbox" && options.length > 0
+          ? normalizeEnum(
+              rawField.checkboxMode,
+              `${label} checkbox mode`,
+              ["single", "multiple"],
+              "multiple"
+            )
+          : null,
       displayOrder: normalizeNumber(
         rawField.displayOrder,
         `${label} display order`,
@@ -685,8 +700,58 @@ const normalizeFieldValue = (value, field) => {
       return normalized;
     }
 
-    case "checkbox":
-      return normalizeBoolean(value, fieldName, false);
+    case "checkbox": {
+      // No options = ordinary true/false checkbox.
+      if (!Array.isArray(field.options) || field.options.length === 0) {
+        return normalizeBoolean(value, fieldName, false);
+      }
+
+      const allowedValues = new Set(field.options.map((option) => option.value));
+      const mode = field.checkboxMode || "multiple";
+
+      if (mode === "single") {
+        const selected = normalizeString(value, fieldName, 100, field.isRequired);
+        if (selected && !allowedValues.has(selected)) {
+          throw createServiceError(
+            `${fieldName} must match one of the configured options.`
+          );
+        }
+        return selected;
+      }
+
+      if (value === undefined || value === null || value === "") {
+        if (field.isRequired) {
+          throw createServiceError(`${fieldName} requires at least one selection.`);
+        }
+        return [];
+      }
+
+      const selections = Array.isArray(value) ? value : [value];
+      if (selections.length > field.options.length) {
+        throw createServiceError(`${fieldName} contains too many selections.`);
+      }
+
+      const normalizedSelections = [];
+      const seenSelections = new Set();
+      selections.forEach((selection) => {
+        const normalized = normalizeString(selection, fieldName, 100, true);
+        if (!allowedValues.has(normalized)) {
+          throw createServiceError(
+            `${fieldName} contains an option that is not configured.`
+          );
+        }
+        if (seenSelections.has(normalized)) {
+          throw createServiceError(`${fieldName} contains duplicate selections.`);
+        }
+        seenSelections.add(normalized);
+        normalizedSelections.push(normalized);
+      });
+
+      if (field.isRequired && normalizedSelections.length === 0) {
+        throw createServiceError(`${fieldName} requires at least one selection.`);
+      }
+      return normalizedSelections;
+    }
 
     case "single-link":
     case "multiple-links":
@@ -720,6 +785,8 @@ const normalizeItemValues = (
   }
 
   if (incoming) {
+    const incomingKeys = new Set();
+
     incoming.forEach((entry, index) => {
       ensureObject(entry, `Item value ${index + 1}`);
 
@@ -730,10 +797,11 @@ const normalizeItemValues = (
         true
       ).toLowerCase();
 
-      if (valueMap.has(key) && incoming.filter((item) => String(item.fieldKey || "").trim().toLowerCase() === key).length > 1) {
+      if (incomingKeys.has(key)) {
         throw createServiceError(`Duplicate value supplied for field "${key}".`);
       }
 
+      incomingKeys.add(key);
       valueMap.set(key, entry.value);
     });
   }
@@ -743,12 +811,22 @@ const normalizeItemValues = (
   );
 
   const allowedKeys = new Set(activeFields.map((field) => field.key));
-  for (const key of valueMap.keys()) {
-    if (!allowedKeys.has(key)) {
-      throw createServiceError(
-        `Field "${key}" does not exist or is inactive in this section.`
-      );
+
+  // Reject unknown keys supplied by the client, but silently discard stale
+  // stored values for fields that an admin has since removed/deactivated.
+  if (incoming) {
+    for (const entry of incoming) {
+      const key = String(entry.fieldKey || "").trim().toLowerCase();
+      if (!allowedKeys.has(key)) {
+        throw createServiceError(
+          `Field "${key}" does not exist or is inactive in this section.`
+        );
+      }
     }
+  }
+
+  for (const key of valueMap.keys()) {
+    if (!allowedKeys.has(key)) valueMap.delete(key);
   }
 
   const normalizedValues = activeFields.map((field) => {
@@ -1211,9 +1289,12 @@ const normalizeItemPayload = (
   }
 
   const hasMissingRequiredAssets = missingRequiredAssets.length > 0;
+  // New items are drafts by default. Publishing must be an explicit action.
   const requestedVisibility = hasOwn(payload, "isVisible")
-    ? normalizeBoolean(payload.isVisible, "Item visibility", true)
-    : existingItem?.isVisible !== false;
+    ? normalizeBoolean(payload.isVisible, "Item visibility", false)
+    : existingItem
+      ? existingItem.isVisible === true
+      : false;
 
   if (hasMissingRequiredAssets && requestedVisibility) {
     if (!allowIncompleteRequiredAssets) {
@@ -1325,10 +1406,18 @@ const sanitizeItemForPublic = (item, visibleFieldKeys = null) => {
       (entry) => entry && (!allowedKeys || allowedKeys.has(entry.fieldKey))
     ),
     links: (data.links || [])
-      .filter((link) => link.isActive !== false && link.isVisible !== false)
+      .filter((link) =>
+        link.isActive !== false &&
+        link.isVisible !== false &&
+        (!allowedKeys || allowedKeys.has(link.fieldKey))
+      )
       .sort((a, b) => a.displayOrder - b.displayOrder),
     media: (data.media || [])
-      .filter((image) => image.isActive !== false && image.isVisible !== false)
+      .filter((image) =>
+        image.isActive !== false &&
+        image.isVisible !== false &&
+        (!allowedKeys || allowedKeys.has(image.fieldKey))
+      )
       .sort((a, b) => a.displayOrder - b.displayOrder)
       .map((image) => ({
         fieldKey: image.fieldKey,
@@ -1372,6 +1461,7 @@ const sanitizeSectionForPublic = (section, items = []) => {
         helpText: field.helpText,
         isRequired: field.isRequired,
         options: field.options,
+        checkboxMode: field.checkboxMode || null,
         displayOrder: field.displayOrder,
       }))
       .sort((a, b) => a.displayOrder - b.displayOrder),

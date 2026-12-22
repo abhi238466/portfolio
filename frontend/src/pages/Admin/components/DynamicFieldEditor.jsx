@@ -585,7 +585,25 @@ const DynamicFieldEditor = ({
 
       {isEditorOpen ? (
         <div className="dynamic-field-editor__form-wrap">
-          <form className="dynamic-field-editor__form" onSubmit={saveDraft}>
+          <div
+            className="dynamic-field-editor__form"
+            role="group"
+            aria-label={editingIndex === null ? "Add custom field" : "Edit custom field"}
+            onKeyDown={(event) => {
+              // This editor is rendered inside the parent Section form. A nested
+              // HTML form causes browser-dependent submission and can save/close
+              // the entire section when the field is added. Handle Enter here.
+              if (
+                event.key === "Enter" &&
+                event.target.tagName !== "TEXTAREA" &&
+                event.target.tagName !== "BUTTON"
+              ) {
+                event.preventDefault();
+                event.stopPropagation();
+                saveDraft(event);
+              }
+            }}
+          >
             <div className="dynamic-field-editor__form-header">
               <div>
                 <h4>{editingIndex === null ? "Add new field" : "Edit field"}</h4>
@@ -768,7 +786,7 @@ const DynamicFieldEditor = ({
                     type="text"
                     value={optionValue}
                     onChange={(event) => setOptionValue(event.target.value)}
-                    placeholder="Value (optional)"
+                    placeholder="Stored value (optional)"
                     disabled={disabled}
                   />
                   <button
@@ -854,14 +872,15 @@ const DynamicFieldEditor = ({
                 Cancel
               </button>
               <button
-                type="submit"
+                type="button"
                 className="dynamic-field-editor__primary-button"
+                onClick={saveDraft}
                 disabled={disabled}
               >
                 {editingIndex === null ? "Add field" : "Save changes"}
               </button>
             </div>
-          </form>
+          </div>
         </div>
       ) : null}
     </section>

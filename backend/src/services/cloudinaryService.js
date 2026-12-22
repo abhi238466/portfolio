@@ -59,7 +59,11 @@ const validateFile = (
   file,
   errorMessage
 ) => {
-  if (!file || !file.buffer) {
+  if (
+    !file ||
+    !Buffer.isBuffer(file.buffer) ||
+    file.buffer.length === 0
+  ) {
     throw new Error(errorMessage);
   }
 };
@@ -69,7 +73,11 @@ const validateMimeType = (
   allowedMimeTypes,
   errorMessage
 ) => {
-  if (!allowedMimeTypes.includes(file.mimetype)) {
+  if (
+    !file ||
+    typeof file.mimetype !== "string" ||
+    !allowedMimeTypes.includes(file.mimetype)
+  ) {
     throw new Error(errorMessage);
   }
 };
@@ -140,25 +148,48 @@ const uploadBuffer = (
 ) => {
   return new Promise(
     (resolve, reject) => {
-      const uploadStream =
-        cloudinary.uploader.upload_stream(
-          options,
-          (error, result) => {
-            if (error) {
-              return reject(error);
+      let settled = false;
+
+      const rejectOnce = (error) => {
+        if (settled) return;
+        settled = true;
+        reject(error);
+      };
+
+      const resolveOnce = (result) => {
+        if (settled) return;
+        settled = true;
+        resolve(result);
+      };
+
+      try {
+        const uploadStream =
+          cloudinary.uploader.upload_stream(
+            options,
+            (error, result) => {
+              if (error) {
+                return rejectOnce(error);
+              }
+
+              if (
+                !result ||
+                !result.public_id ||
+                !result.resource_type
+              ) {
+                return rejectOnce(
+                  new Error(errorMessage)
+                );
+              }
+
+              return resolveOnce(result);
             }
+          );
 
-            if (!result) {
-              return reject(
-                new Error(errorMessage)
-              );
-            }
-
-            return resolve(result);
-          }
-        );
-
-      uploadStream.end(file.buffer);
+        uploadStream.on("error", rejectOnce);
+        uploadStream.end(file.buffer);
+      } catch (error) {
+        rejectOnce(error);
+      }
     }
   );
 };
@@ -205,7 +236,9 @@ const buildFileResponse = (
       file.mimetype,
 
     size:
-      file.size,
+      Number.isFinite(file.size)
+        ? file.size
+        : file.buffer.length,
   };
 };
 

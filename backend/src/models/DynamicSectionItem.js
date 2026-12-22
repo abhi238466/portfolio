@@ -195,7 +195,8 @@ const buildDynamicTimeline = (timelineValue, referenceDate = new Date()) => {
     return {
       enabled: true,
       isValid: false,
-      error: "Timeline end date cannot be earlier than its start date.",isOngoing,
+      error: "Timeline end date cannot be earlier than its start date.",
+      isOngoing,
       totalMonths: 0,
       completedYears: 0,
       remainingMonths: 0,
@@ -425,7 +426,7 @@ const dynamicItemMediaSchema = new Schema(
       type: String,
       required: [true, "Image field key is required."],
       trim: true,
-      maxlength: [100,"Image field key cannot exceed 100 characters."],
+      maxlength: [100, "Image field key cannot exceed 100 characters."],
     },
 
     publicId: {
@@ -563,7 +564,8 @@ const dynamicItemTimelineSchema = new Schema(
     startLabel: {
       type: String,
       trim: true,
-      maxlength: [100, "Timeline start label cannot exceed 100 characters."],default: "",
+      maxlength: [100, "Timeline start label cannot exceed 100 characters."],
+      default: "",
     },
 
     endLabel: {

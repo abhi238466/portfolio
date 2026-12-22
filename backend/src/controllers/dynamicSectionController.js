@@ -35,10 +35,10 @@ const {
 | - Read route parameters and request payloads.
 | - Call the Dynamic Section service.
 | - Return consistent JSON responses and HTTP status codes.
-| - Forward unexpected errors through the shared Express error handler.
+| - Return safe, consistent errors without exposing internal details.
 |
-| Authentication/authorization must be applied in dynamicSectionRoutes.js:
-| every /admin route must use protectAdmin.
+| Authentication/authorization is not performed here. The admin router must
+| apply protectAdmin to every admin route, including image operations.
 |
 | Image uploads use the dedicated Dynamic Section upload middleware and
 | Cloudinary folder. Every upload route must be protected by protectAdmin.
@@ -76,19 +76,29 @@ const handleControllerError = (
     error
   );
 
-  const statusCode =
-    Number.isInteger(error.statusCode) &&
+  // Service errors carry statusCode. Map common Mongoose errors as client
+  // errors too, so malformed IDs and invalid documents do not become 500s.
+  let statusCode =
+    Number.isInteger(error?.statusCode) &&
     error.statusCode >= 400 &&
     error.statusCode <= 599
       ? error.statusCode
       : 500;
+
+  if (statusCode === 500 && error?.name === "CastError") {
+    statusCode = 400;
+  } else if (statusCode === 500 && error?.name === "ValidationError") {
+    statusCode = 400;
+  } else if (statusCode === 500 && error?.code === 11000) {
+    statusCode = 409;
+  }
 
   return res.status(statusCode).json({
     success: false,
     message:
       statusCode === 500
         ? fallbackMessage
-        : error.message || fallbackMessage,
+        : error?.message || fallbackMessage,
   });
 };
 
@@ -578,7 +588,18 @@ const createUploadError = (message, statusCode = 400) => {
 
 const getUploadedFiles = (req) => {
   if (req.file) return [req.file];
-  if (Array.isArray(req.files)) return req.files;
+
+  if (Array.isArray(req.files)) {
+    return req.files.filter(Boolean);
+  }
+
+  // Support multer.fields() as well as multer.array()/any().
+  if (req.files && typeof req.files === "object") {
+    return Object.values(req.files)
+      .flatMap((files) => (Array.isArray(files) ? files : []))
+      .filter(Boolean);
+  }
+
   return [];
 };
 
@@ -888,6 +909,10 @@ const deleteItemImageController = async (req, res) => {
     }
 
     const item = await getAdminItemById(req.params.itemId);
+
+    if (!item) {
+      throw createUploadError("Dynamic section item was not found.", 404);
+    }
 
     const currentMedia = (item.media || []).map((image) =>
       typeof image.toObject === "function"
