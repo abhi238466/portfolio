@@ -7,34 +7,28 @@ import "./DynamicTimeline.css";
 
 /*
 |--------------------------------------------------------------------------
-| Dynamic Sections - Independent Timeline Display
+| Dynamic Sections - Independent Timeline Component
 |--------------------------------------------------------------------------
-| This component only renders timeline data. The parent editor/API must
-| persist status and progressPercentage on the item's timeline object.
 |
-| Supported timeline shape:
+| This component is intentionally independent from the Experience timeline.
+| It consumes only the Dynamic Sections utility:
+|   ../utils/dynamicTimeline.js
+|
+| Expected timeline shape:
 | {
 |   enabled: true,
 |   startDate: "2026-01-01",
-|   endDate: "2026-06-01",
+|   endDate: "2026-06-01", // omit when ongoing
 |   isOngoing: false,
-|   status: "completed", // not-started | in-progress | completed |
-|                        // discontinued | present
-|   progressPercentage: 100, // optional number 0..100
-|   startLabel: "Started",
-|   endLabel: "Completed",
-|   description: "Optional text"
+|   startLabel: "Started", // optional
+|   endLabel: "Completed", // optional
+|   description: "Optional description"
 | }
+|
+| The utility calculates dates and duration. This component only renders
+| the connected line, milestone dots, labels and accessible scroll region.
 |--------------------------------------------------------------------------
 */
-
-const STATUS_META = {
-  "not-started": { label: "Not Started", className: "not-started" },
-  "in-progress": { label: "In Progress", className: "in-progress" },
-  completed: { label: "Completed", className: "completed" },
-  discontinued: { label: "Discontinued", className: "discontinued" },
-  present: { label: "Present", className: "present" },
-};
 
 const DEFAULT_START_LABEL = "Started";
 const DEFAULT_END_LABEL = "Completed";
@@ -42,40 +36,8 @@ const DEFAULT_END_LABEL = "Completed";
 const getText = (value) =>
   typeof value === "string" ? value.trim() : "";
 
-const normalizeStatus = (value) => {
-  const normalized = getText(value).toLowerCase().replace(/[\s_]+/g, "-");
-  return Object.prototype.hasOwnProperty.call(STATUS_META, normalized)
-    ? normalized
-    : "";
-};
-
-const getTimelineStatus = (timeline, result) => {
-  const explicitStatus = normalizeStatus(timeline.status);
-  if (explicitStatus) return explicitStatus;
-
-  if (timeline.isOngoing) return "in-progress";
-  if (timeline.endDate) return "completed";
-
-  if (result?.valid && result.startDate) {
-    const start = new Date(result.startDate);
-    const reference = new Date();
-    if (!Number.isNaN(start.getTime()) && start > reference) {
-      return "not-started";
-    }
-  }
-
-  return "in-progress";
-};
-
-const getProgress = (value, status) => {
-  if (status === "completed") return 100;
-  if (value === "" || value === null || value === undefined) return null;
-
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) return null;
-
-  return Math.min(100, Math.max(0, Math.round(numeric)));
-};
+const getTimelineClassName = (...names) =>
+  names.filter(Boolean).join(" ");
 
 const DynamicTimeline = ({
   timeline,
@@ -83,51 +45,54 @@ const DynamicTimeline = ({
   compact = false,
   showDuration = true,
   showDescription = true,
-  showProgress = true,
   referenceDate,
 }) => {
-  const timelineData = timeline || {};
+  const timelineData =
+    timeline && typeof timeline === "object" ? timeline : {};
+
+  const isEnabled = timelineData.enabled === true;
+  const isOngoing = Boolean(timelineData.isOngoing);
 
   const result = useMemo(() => {
-    if (!timelineData.enabled) return null;
+    if (!isEnabled) {
+      return null;
+    }
 
     return calculateDynamicTimeline(
       timelineData.startDate,
       timelineData.endDate,
-      Boolean(
-        timelineData.isOngoing ||
-        ["in-progress", "present"].includes(normalizeStatus(timelineData.status))
-      ),
+      isOngoing,
       referenceDate || new Date()
     );
   }, [
-    timelineData.enabled,
+    isEnabled,
     timelineData.startDate,
     timelineData.endDate,
-    timelineData.isOngoing,
-    timelineData.status,
+    isOngoing,
     referenceDate,
   ]);
 
-  const status = getTimelineStatus(timelineData, result);
-  const statusMeta = STATUS_META[status];
-  const progress = getProgress(timelineData.progressPercentage, status);
-  const description = getText(timelineData.description);
-  const startLabel = getText(timelineData.startLabel) || DEFAULT_START_LABEL;
-  const endLabel = getText(timelineData.endLabel) || DEFAULT_END_LABEL;
+  if (!isEnabled) {
+    return null;
+  }
 
-  if (!timelineData.enabled) return null;
+  const description = getText(timelineData.description);
+  const startLabel =
+    getText(timelineData.startLabel) || DEFAULT_START_LABEL;
+  const endLabel =
+    getText(timelineData.endLabel) ||
+    (isOngoing ? "Present" : DEFAULT_END_LABEL);
 
   if (!result || !result.valid) {
     return (
       <section
-        className={[
+        className={getTimelineClassName(
           "dynamic-timeline",
+          compact && "dynamic-timeline--compact",
           "dynamic-timeline--invalid",
-          compact ? "dynamic-timeline--compact" : "",
-          className,
-        ].filter(Boolean).join(" ")}
-        aria-label="Timeline"
+          className
+        )}
+        aria-label="Dynamic item timeline"
       >
         <p className="dynamic-timeline__error" role="status">
           {result?.error || "Timeline information is currently unavailable."}
@@ -136,74 +101,76 @@ const DynamicTimeline = ({
     );
   }
 
-  const isPresent = status === "present";
-  const isOngoing = Boolean(
-    timelineData.isOngoing || isPresent || status === "in-progress"
-  );
   const startDateLabel = formatDynamicTimelineDate(result.startDate);
-  const endDateLabel = isOngoing
+  const endDateLabel = result.isOngoing
     ? "Present"
-    : result.endDate
-      ? formatDynamicTimelineDate(result.endDate)
-      : "";
+    : formatDynamicTimelineDate(result.endDate);
 
-  const durationMilestones = Array.isArray(result.milestones)
-    ? result.milestones.map((milestone, index) => ({
-        id: milestone.id || `duration-${index}`,
-        type: milestone.type || "duration",
-        label: milestone.label || "",
-        dateLabel:
-          milestone.type === "current"
-            ? "Present"
-            : milestone.type === "year"
-              ? `Year ${milestone.index}`
-              : milestone.label || "",
-        isCurrent: Boolean(milestone.isCurrent),
-      }))
-    : [];
-
+  /*
+   * The utility returns duration milestones only.
+   * This component adds the start and end points for visual presentation.
+   */
   const milestones = [
     {
       id: "timeline-start",
       type: "start",
       label: startLabel,
       dateLabel: startDateLabel,
+      completed: true,
       isCurrent: false,
     },
-    ...durationMilestones,
+    ...result.milestones.map((milestone) => ({
+      ...milestone,
+      dateLabel:
+        milestone.type === "current"
+          ? "Present"
+          : milestone.type === "year"
+            ? `Year ${milestone.index}`
+            : milestone.type === "month"
+              ? milestone.label
+              : "",
+      completed: Boolean(milestone.completed),
+      isCurrent: Boolean(milestone.isCurrent),
+    })),
   ];
 
-  if (!isOngoing && endDateLabel) {
+  /*
+   * For a completed timeline, append a distinct end point.
+   * For an ongoing timeline, the utility's Current milestone is the endpoint.
+   */
+  if (!result.isOngoing) {
     milestones.push({
       id: "timeline-end",
-      type: status === "discontinued" ? "discontinued" : "end",
-      label: status === "discontinued" ? "Discontinued" : endLabel,
+      type: "end",
+      label: endLabel,
       dateLabel: endDateLabel,
+      completed: true,
       isCurrent: false,
     });
-  } else if (isOngoing) {
-    milestones.push({
-      id: "timeline-present",
-      type: "current",
-      label: isPresent ? "Present" : "In Progress",
-      dateLabel: "Present",
+  } else if (milestones.length > 1) {
+    const currentIndex = milestones.length - 1;
+    milestones[currentIndex] = {
+      ...milestones[currentIndex],
+      label: "Current",
+      dateLabel: endDateLabel,
       isCurrent: true,
-    });
+    };
   }
 
   return (
     <section
-      className={[
+      className={getTimelineClassName(
         "dynamic-timeline",
-        compact ? "dynamic-timeline--compact" : "",
-        `dynamic-timeline--status-${statusMeta.className}`,
-        className,
-      ].filter(Boolean).join(" ")}
+        compact && "dynamic-timeline--compact",
+        result.isOngoing && "dynamic-timeline--ongoing",
+        className
+      )}
       aria-label="Dynamic item timeline"
     >
-      <div className="dynamic-timeline__top">
+      <div className="dynamic-timeline__header">
         <div className="dynamic-timeline__heading">
           <span className="dynamic-timeline__eyebrow">Timeline</span>
+
           {showDuration && result.durationLabel ? (
             <span className="dynamic-timeline__duration">
               {result.durationLabel}
@@ -212,41 +179,19 @@ const DynamicTimeline = ({
         </div>
 
         <span
-          className={[
+          className={getTimelineClassName(
             "dynamic-timeline__status",
-            `dynamic-timeline__status--${statusMeta.className}`,
-          ].join(" ")}
-          aria-label={`Status: ${statusMeta.label}`}
+            result.isOngoing
+              ? "dynamic-timeline__status--ongoing"
+              : "dynamic-timeline__status--completed"
+          )}
         >
-          <span className="dynamic-timeline__status-dot" aria-hidden="true" />
-          {statusMeta.label}
+          {result.isOngoing ? "Ongoing" : "Completed"}
         </span>
       </div>
 
       {showDescription && description ? (
         <p className="dynamic-timeline__description">{description}</p>
-      ) : null}
-
-      {showProgress && progress !== null ? (
-        <div className="dynamic-timeline__progress">
-          <div className="dynamic-timeline__progress-heading">
-            <span>Progress</span>
-            <strong>{progress}%</strong>
-          </div>
-          <div
-            className="dynamic-timeline__progress-track"
-            role="progressbar"
-            aria-label="Timeline progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progress}
-          >
-            <span
-              className="dynamic-timeline__progress-fill"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        </div>
       ) : null}
 
       <div
@@ -261,22 +206,35 @@ const DynamicTimeline = ({
 
             return (
               <li
-                className={[
+                className={getTimelineClassName(
                   "dynamic-timeline__milestone",
-                  `dynamic-timeline__milestone--${milestone.type}`,
-                  milestone.isCurrent
-                    ? "dynamic-timeline__milestone--current"
-                    : "",
-                  isLast ? "dynamic-timeline__milestone--last" : "",
-                ].filter(Boolean).join(" ")}
-                key={milestone.id}
+                  milestone.completed &&
+                    "dynamic-timeline__milestone--completed",
+                  milestone.isCurrent &&
+                    "dynamic-timeline__milestone--current",
+                  milestone.type === "start" &&
+                    "dynamic-timeline__milestone--start",
+                  milestone.type === "end" &&
+                    "dynamic-timeline__milestone--end"
+                )}
+                key={milestone.id || `${milestone.type}-${index}`}
+                aria-current={milestone.isCurrent ? "step" : undefined}
               >
-                <span className="dynamic-timeline__connector" aria-hidden="true" />
-                <span className="dynamic-timeline__dot" aria-hidden="true" />
+                <span
+                  className="dynamic-timeline__connector"
+                  aria-hidden="true"
+                />
+
+                <span
+                  className="dynamic-timeline__dot"
+                  aria-hidden="true"
+                />
+
                 <span className="dynamic-timeline__milestone-content">
                   <span className="dynamic-timeline__milestone-label">
                     {milestone.label}
                   </span>
+
                   {milestone.dateLabel ? (
                     <span className="dynamic-timeline__milestone-date">
                       {milestone.dateLabel}

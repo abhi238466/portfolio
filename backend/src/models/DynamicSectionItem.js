@@ -173,7 +173,33 @@ const buildDynamicTimeline = (timelineValue, referenceDate = new Date()) => {
     };
   }
 
-  const isOngoing = Boolean(timeline.isOngoing);
+  const status = timeline.status ||
+    (timeline.isOngoing ? "present" : timeline.endDate ? "completed" : "not-started");
+  const isOngoing = ["in-progress", "present"].includes(status);
+
+  if (status === "not-started") {
+    return {
+      enabled: true,
+      isValid: true,
+      status,
+      isOngoing: false,
+      startDate,
+      endDate: null,
+      totalMonths: 0,
+      completedYears: 0,
+      remainingMonths: 0,
+      durationLabel: "Not started",
+      milestones: [{
+        index: 0,
+        type: "start",
+        label: timeline.startLabel || "Planned",
+        monthOffset: 0,
+        date: startDate,
+        isCurrent: false,
+      }],
+    };
+  }
+
   const endDate = isOngoing
     ? toValidDate(referenceDate) || new Date()
     : toValidDate(timeline.endDate);
@@ -183,6 +209,7 @@ const buildDynamicTimeline = (timelineValue, referenceDate = new Date()) => {
       enabled: true,
       isValid: false,
       error: "A valid timeline end date is required.",
+      status,
       isOngoing,
       totalMonths: 0,
       completedYears: 0,
@@ -196,6 +223,7 @@ const buildDynamicTimeline = (timelineValue, referenceDate = new Date()) => {
       enabled: true,
       isValid: false,
       error: "Timeline end date cannot be earlier than its start date.",
+      status,
       isOngoing,
       totalMonths: 0,
       completedYears: 0,
@@ -211,6 +239,7 @@ const buildDynamicTimeline = (timelineValue, referenceDate = new Date()) => {
       enabled: true,
       isValid: false,
       error: "Timeline dates are invalid.",
+      status,
       isOngoing,
       totalMonths: 0,
       completedYears: 0,
@@ -312,7 +341,12 @@ const buildDynamicTimeline = (timelineValue, referenceDate = new Date()) => {
   return {
     enabled: true,
     isValid: true,
+    status,
     isOngoing,
+    progressPercentage:
+      timeline.progressPercentage === null || timeline.progressPercentage === undefined
+        ? null
+        : Number(timeline.progressPercentage),
     startDate,
     endDate,
     totalMonths,
@@ -556,6 +590,23 @@ const dynamicItemTimelineSchema = new Schema(
       default: null,
     },
 
+    // Undefined preserves legacy records; validation derives a status when absent.
+    status: {
+      type: String,
+      enum: {
+        values: ["not-started", "in-progress", "completed", "discontinued", "present"],
+        message: "Invalid timeline status.",
+      },
+      default: undefined,
+    },
+
+    progressPercentage: {
+      type: Number,
+      default: null,
+      min: [0, "Timeline progress cannot be below 0."],
+      max: [100, "Timeline progress cannot exceed 100."],
+    },
+
     isOngoing: {
       type: Boolean,
       default: false,
@@ -660,44 +711,59 @@ const dynamicSectionItemSchema = new Schema(
 dynamicSectionItemSchema.pre("validate", function validateDynamicItem(next) {
   const timeline = this.timeline;
 
-  if (!timeline || !timeline.enabled) {
-    return next();
+  if (!timeline || !timeline.enabled) return next();
+
+  // Infer status for documents created before the explicit status field existed.
+  if (!timeline.status) {
+    timeline.status = timeline.isOngoing
+      ? "present"
+      : timeline.endDate
+        ? "completed"
+        : "not-started";
   }
+
+  const activeStatuses = ["in-progress", "present"];
+  const terminalStatuses = ["completed", "discontinued"];
+  const isActive = activeStatuses.includes(timeline.status);
+  const isTerminal = terminalStatuses.includes(timeline.status);
 
   if (!timeline.startDate || Number.isNaN(new Date(timeline.startDate).getTime())) {
-    this.invalidate(
-      "timeline.startDate",
-      "A valid start date is required when the timeline is enabled."
-    );
+    this.invalidate("timeline.startDate", "A valid start date is required when the timeline is enabled.");
     return next();
   }
 
-  if (timeline.isOngoing && timeline.endDate) {
-    this.invalidate(
-      "timeline.endDate",
-      "An ongoing timeline cannot have an end date."
-    );
+  // Keep the legacy flag synchronized for existing controller/component code.
+  timeline.isOngoing = isActive;
+
+  if (timeline.status === "not-started") {
+    if (timeline.endDate) {
+      this.invalidate("timeline.endDate", "A not-started timeline cannot have an end date.");
+    }
+    if (timeline.progressPercentage !== null && timeline.progressPercentage !== 0) {
+      this.invalidate("timeline.progressPercentage", "A not-started timeline must have 0% progress.");
+    }
     return next();
   }
 
-  if (!timeline.isOngoing && !timeline.endDate) {
-    this.invalidate(
-      "timeline.endDate",
-      "An end date is required when the timeline is not ongoing."
-    );
+  if (isActive && timeline.endDate) {
+    this.invalidate("timeline.endDate", "An in-progress or present timeline cannot have an end date.");
+    return next();
+  }
+
+  if (isTerminal && !timeline.endDate) {
+    this.invalidate("timeline.endDate", "An end date is required for completed or discontinued timelines.");
     return next();
   }
 
   if (
     timeline.endDate &&
-    timeline.startDate &&
-    new Date(timeline.endDate).getTime() <
-      new Date(timeline.startDate).getTime()
+    new Date(timeline.endDate).getTime() < new Date(timeline.startDate).getTime()
   ) {
-    this.invalidate(
-      "timeline.endDate",
-      "Timeline end date cannot be earlier than its start date."
-    );
+    this.invalidate("timeline.endDate", "Timeline end date cannot be earlier than its start date.");
+  }
+
+  if (timeline.status === "completed") {
+    timeline.progressPercentage = 100;
   }
 
   return next();
