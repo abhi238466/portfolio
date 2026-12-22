@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import DynamicFieldEditor from "../components/DynamicFieldEditor";
 import DynamicTimeline from "../components/DynamicTimeline";
 import "./AdminDynamicSections.css";
@@ -145,9 +146,22 @@ const request = async (path, options = {}) => {
   }
 
   if (!response.ok || payload?.success === false) {
+    const validationErrors = Array.isArray(payload?.errors)
+      ? payload.errors
+          .map((entry) =>
+            typeof entry === "string"
+              ? entry
+              : entry?.message || entry?.msg || entry?.field
+          )
+          .filter(Boolean)
+          .join(" · ")
+      : "";
+
     throw new Error(
       payload?.message ||
         payload?.error?.message ||
+        (typeof payload?.error === "string" ? payload.error : "") ||
+        validationErrors ||
         `Request failed (${response.status}).`
     );
   }
@@ -229,13 +243,22 @@ const normalizeItem = (item) => ({
 
 const formatDate = (value) => {
   if (!value) return "";
-  const date = new Date(value);
+
+  // Date fields are calendar dates, not timestamps. Parse YYYY-MM-DD
+  // directly so the browser timezone cannot shift the displayed day.
+  const dateOnly = String(value).match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+  const date = dateOnly
+    ? new Date(Date.UTC(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])))
+    : new Date(value);
+
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString(undefined, {
+
+  return new Intl.DateTimeFormat(undefined, {
     day: "numeric",
-    month: "short",
+    month: "long",
     year: "numeric",
-  });
+    timeZone: "UTC",
+  }).format(date);
 };
 
 const toDateInputValue = (value) => {
@@ -298,6 +321,7 @@ const DynamicSectionsAdmin = () => {
   const sectionsRequestId = useRef(0);
   const itemsRequestId = useRef(0);
   const noticeTimeoutId = useRef(null);
+  const errorTimeoutId = useRef(null);
 
   const selectedSection = useMemo(
     () => sections.find((section) => getId(section) === selectedSectionId) || null,
@@ -410,6 +434,7 @@ const DynamicSectionsAdmin = () => {
   }, [selectedSectionId, loadItems]);
 
   const notify = (message) => {
+    setPageError("");
     setPageNotice(message);
 
     if (noticeTimeoutId.current) {
@@ -419,8 +444,30 @@ const DynamicSectionsAdmin = () => {
     noticeTimeoutId.current = window.setTimeout(() => {
       setPageNotice("");
       noticeTimeoutId.current = null;
-    }, 3500);
+    }, 4000);
   };
+
+  useEffect(() => {
+    if (errorTimeoutId.current) {
+      window.clearTimeout(errorTimeoutId.current);
+      errorTimeoutId.current = null;
+    }
+
+    if (!pageError) return undefined;
+
+    setPageNotice("");
+    errorTimeoutId.current = window.setTimeout(() => {
+      setPageError("");
+      errorTimeoutId.current = null;
+    }, 8000);
+
+    return () => {
+      if (errorTimeoutId.current) {
+        window.clearTimeout(errorTimeoutId.current);
+        errorTimeoutId.current = null;
+      }
+    };
+  }, [pageError]);
 
   useEffect(
     () => () => {
@@ -429,6 +476,9 @@ const DynamicSectionsAdmin = () => {
 
       if (noticeTimeoutId.current) {
         window.clearTimeout(noticeTimeoutId.current);
+      }
+      if (errorTimeoutId.current) {
+        window.clearTimeout(errorTimeoutId.current);
       }
     },
     []
@@ -755,6 +805,7 @@ const DynamicSectionsAdmin = () => {
 
     setSaving(true);
     setPageError("");
+    setPageNotice("");
 
     try {
       const isCreatingItem = !editingItemId;
@@ -1277,17 +1328,27 @@ const DynamicSectionsAdmin = () => {
         </button>
       </header>
 
-      {pageError ? (
-        <div className="dynamic-admin__alert dynamic-admin__alert--error" role="alert">
-          {pageError}
-          <button type="button" onClick={() => setPageError("")} aria-label="Dismiss error">×</button>
-        </div>
-      ) : null}
-      {pageNotice ? (
-        <div className="dynamic-admin__alert dynamic-admin__alert--success" role="status">
-          {pageNotice}
-        </div>
-      ) : null}
+      {pageError || pageNotice
+        ? createPortal(
+            <div className="dynamic-admin__toast-viewport" aria-live="polite" aria-atomic="true">
+              {pageError ? (
+                <div className="dynamic-admin__toast dynamic-admin__toast--error" role="alert">
+                  <span className="dynamic-admin__toast-icon" aria-hidden="true">!</span>
+                  <p>{pageError}</p>
+                  <button type="button" onClick={() => setPageError("")} aria-label="Dismiss error">×</button>
+                </div>
+              ) : null}
+              {!pageError && pageNotice ? (
+                <div className="dynamic-admin__toast dynamic-admin__toast--success" role="status">
+                  <span className="dynamic-admin__toast-icon" aria-hidden="true">✓</span>
+                  <p>{pageNotice}</p>
+                  <button type="button" onClick={() => setPageNotice("")} aria-label="Dismiss notification">×</button>
+                </div>
+              ) : null}
+            </div>,
+            document.body
+          )
+        : null}
 
       <div className="dynamic-admin__layout">
         <aside className="dynamic-admin__sidebar">
@@ -1424,20 +1485,80 @@ const DynamicSectionsAdmin = () => {
                           <button type="button" disabled={Boolean(itemSearch) || itemIndex < 0 || itemIndex === items.length - 1} onClick={() => moveItem(itemIndex, 1)} aria-label="Move item down">↓</button>
                         </div>
                       </div>
-                      <h4>{item.title || item.subtitle || "Untitled item"}</h4>
+                      {item.title ? <h4>{item.title}</h4> : null}
                       {item.subtitle ? <p className="dynamic-admin__item-subtitle">{item.subtitle}</p> : null}
                       {item.description ? <p className="dynamic-admin__item-description">{item.description}</p> :null}
                       <div className="dynamic-admin__item-values">
-                        {activeFields.slice(0, 4).map((field) => {
+                        {activeFields.map((field) => {
                           const value = getFieldValue(item, field);
-                          if (value === "" || value === null || value === undefined || Array.isArray(value) && value.length === 0) return null;
-                          const display = typeof value === "object"
-                            ? value.label || value.secureUrl || value.url || (Array.isArray(value) ? `${value.length} entries` : "Configured")
-                            : String(value);
+                          if (
+                            value === "" ||
+                            value === null ||
+                            value === undefined ||
+                            (Array.isArray(value) && value.length === 0)
+                          ) return null;
+
                           return (
-                            <div key={field.key}>
+                            <div
+                              className={field.type === "single-image" || field.type === "multiple-images"
+                                ? "dynamic-admin__item-value dynamic-admin__item-value--media"
+                                : "dynamic-admin__item-value"}
+                              key={field.key}
+                            >
                               <span>{field.label}</span>
-                              <strong>{display}</strong>
+
+                              {field.type === "single-image" ? (
+                                value.secureUrl ? (
+                                  <img
+                                    className="dynamic-admin__item-card-image"
+                                    src={value.secureUrl}
+                                    alt={value.altText || field.label}
+                                    loading="lazy"
+                                  />
+                                ) : (
+                                  <strong>Image unavailable</strong>
+                                )
+                              ) : field.type === "multiple-images" ? (
+                                <div className="dynamic-admin__item-card-images">
+                                  {value.map((media, index) => media?.secureUrl ? (
+                                    <img
+                                      key={media.publicId || `${field.key}-${index}`}
+                                      src={media.secureUrl}
+                                      alt={media.altText || field.label}
+                                      loading="lazy"
+                                    />
+                                  ) : null)}
+                                </div>
+                              ) : field.type === "date" ? (
+                                <strong>{formatDate(value)}</strong>
+                              ) : field.type === "single-link" ? (
+                                <strong>
+                                  {value.url ? (
+                                    <a href={value.url} target="_blank" rel="noreferrer">
+                                      {value.label || value.url}
+                                    </a>
+                                  ) : "Link unavailable"}
+                                </strong>
+                              ) : field.type === "multiple-links" ? (
+                                <strong>
+                                  {value.map((link, index) => (
+                                    <React.Fragment key={`${link.url || "link"}-${index}`}>
+                                      {index > 0 ? " · " : ""}
+                                      {link.url ? (
+                                        <a href={link.url} target="_blank" rel="noreferrer">
+                                          {link.label || link.url}
+                                        </a>
+                                      ) : null}
+                                    </React.Fragment>
+                                  ))}
+                                </strong>
+                              ) : (
+                                <strong>
+                                  {typeof value === "object"
+                                    ? value.label || value.name || "Configured"
+                                    : String(value)}
+                                </strong>
+                              )}
                             </div>
                           );
                         })}
@@ -1802,11 +1923,11 @@ const DynamicSectionsAdmin = () => {
         <div className="dynamic-admin__modal-backdrop" role="presentation" onMouseDown={(event) => {
           if (event.target === event.currentTarget && !saving) setPreviewOpen(false);
         }}>
-          <section className="dynamic-admin__modal dynamic-admin__modal--wide dynamic-admin__preview-modal" role="dialog" aria-modal="true" aria-labelledby="dynamic-item-preview-title">
+          <section className="dynamic-admin__modal dynamic-admin__modal--wide dynamic-admin__preview-modal" role="dialog" aria-modal="true" aria-label={itemDraft.title || `${selectedSection.title} item preview`}>
             <div className="dynamic-admin__modal-header">
               <div>
                 <span className="dynamic-admin__eyebrow">Public-style preview</span>
-                <h2 id="dynamic-item-preview-title" style={{ minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", wordBreak: "normal", whiteSpace: "normal", boxSizing: "border-box" }}>{itemDraft.title || "Untitled item"}</h2>
+                {itemDraft.title ? <h2 id="dynamic-item-preview-title" style={{ minWidth: 0, maxWidth: "100%", overflowWrap: "anywhere", wordBreak: "normal", whiteSpace: "normal", boxSizing: "border-box" }}>{itemDraft.title}</h2> : null}
                 <p>{selectedSection.title} · Preview only</p>
               </div>
               <button type="button" onClick={() => setPreviewOpen(false)} aria-label="Close preview">×</button>
@@ -1855,6 +1976,8 @@ const DynamicSectionsAdmin = () => {
                       value.secureUrl ? <img src={value.secureUrl} alt={value.altText || field.label} /> : <span>Image unavailable</span>
                     ) : field.type === "multiple-images" ? (
                       <div className="dynamic-admin__preview-images">{value.map((media) => media.secureUrl ? <img key={media.publicId} src={media.secureUrl} alt={media.altText || field.label} /> : null)}</div>
+                    ) : field.type === "date" ? (
+                      <span>{formatDate(value)}</span>
                     ) : field.type === "checkbox" && Array.isArray(value) ? (
                       <span>{value.map((entry) => safeArray(field.options).find((option) => String(option.value) === String(entry))?.label || entry).join(", ")}</span>
                     ) : field.type === "checkbox" && safeArray(field.options).length ? (

@@ -708,10 +708,12 @@ const dynamicSectionItemSchema = new Schema(
 |--------------------------------------------------------------------------
 */
 
-dynamicSectionItemSchema.pre("validate", function validateDynamicItem(next) {
+dynamicSectionItemSchema.pre("validate", function validateDynamicItem() {
   const timeline = this.timeline;
 
-  if (!timeline || !timeline.enabled) return next();
+  // Timeline is optional. Skip timeline-specific validation when it is disabled.
+  // This is synchronous Mongoose document middleware; no callback is required.
+  if (!timeline || !timeline.enabled) return;
 
   // Infer status for documents created before the explicit status field existed.
   if (!timeline.status) {
@@ -729,7 +731,7 @@ dynamicSectionItemSchema.pre("validate", function validateDynamicItem(next) {
 
   if (!timeline.startDate || Number.isNaN(new Date(timeline.startDate).getTime())) {
     this.invalidate("timeline.startDate", "A valid start date is required when the timeline is enabled.");
-    return next();
+    return;
   }
 
   // Keep the legacy flag synchronized for existing controller/component code.
@@ -742,17 +744,17 @@ dynamicSectionItemSchema.pre("validate", function validateDynamicItem(next) {
     if (timeline.progressPercentage !== null && timeline.progressPercentage !== 0) {
       this.invalidate("timeline.progressPercentage", "A not-started timeline must have 0% progress.");
     }
-    return next();
+    return;
   }
 
   if (isActive && timeline.endDate) {
     this.invalidate("timeline.endDate", "An in-progress or present timeline cannot have an end date.");
-    return next();
+    return;
   }
 
   if (isTerminal && !timeline.endDate) {
     this.invalidate("timeline.endDate", "An end date is required for completed or discontinued timelines.");
-    return next();
+    return;
   }
 
   if (
@@ -765,8 +767,6 @@ dynamicSectionItemSchema.pre("validate", function validateDynamicItem(next) {
   if (timeline.status === "completed") {
     timeline.progressPercentage = 100;
   }
-
-  return next();
 });
 
 /*

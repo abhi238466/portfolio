@@ -1716,3 +1716,148 @@
     padding-inline: 0.65rem;
   }
 }
+
+
+/* --------------------------------------------------------------------------
+   Viewport-level toast notifications (independent of page and modal layers)
+   -------------------------------------------------------------------------- */
+.dynamic-admin__toast-viewport {
+  position: fixed;
+  z-index: 3000;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  display: grid;
+  gap: 0.65rem;
+  width: min( min(26rem, calc(100vw - 2rem)), 100% );
+  pointer-events: none;
+}
+
+.dynamic-admin__toast {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) 1.8rem;
+  align-items: start;
+  gap: 0.65rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.9rem 0.95rem;
+  border: 1px solid var(--da-border);
+  border-radius: 0.8rem;
+  background: var(--da-surface, #fff);
+  box-shadow: 0 12px 36px rgba(20, 24, 30, 0.2);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+
+.dynamic-admin__toast p {
+  min-width: 0;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-admin__toast-icon {
+  display: grid;
+  width: 1.45rem;
+  height: 1.45rem;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 800;
+}
+
+.dynamic-admin__toast > button {
+  display: grid;
+  width: 1.8rem;
+  height: 1.8rem;
+  place-items: center;
+  margin: -0.2rem -0.2rem 0 0;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dynamic-admin__toast > button:hover { background: rgba(0, 0, 0, 0.07); }
+.dynamic-admin__toast--error { border-color: rgba(201, 79, 67, 0.45); color: #a9362d; }
+.dynamic-admin__toast--error .dynamic-admin__toast-icon { background: rgba(201, 79, 67, 0.12); }
+.dynamic-admin__toast--success { border-color: rgba(65, 155, 100, 0.42); color: #287448; }
+.dynamic-admin__toast--success .dynamic-admin__toast-icon { background: rgba(65, 155, 100, 0.12); }
+
+@media (max-width: 560px) {
+  .dynamic-admin__toast-viewport {
+    top: max(0.65rem, env(safe-area-inset-top));
+    right: max(0.65rem, env(safe-area-inset-right));
+    width: calc(100vw - 1.3rem);
+  }
+  .dynamic-admin__toast { padding: 0.75rem; font-size: 0.82rem; }
+}
+
+
+/* Dynamic item cards: render configured media in its configured field order. */
+.dynamic-admin__item-values > .dynamic-admin__item-value {
+  min-width: 0;
+}
+
+.dynamic-admin__item-value--media {
+  gap: 0.45rem !important;
+}
+
+.dynamic-admin__item-card-image {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 240px;
+  aspect-ratio: 16 / 10;
+  object-fit: contain;
+  object-position: center;
+  border: 1px solid var(--da-border);
+  border-radius: 0.6rem;
+  background: var(--da-soft);
+}
+
+.dynamic-admin__item-card-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 110px), 1fr));
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.dynamic-admin__item-card-images img {
+  display: block;
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
+  border: 1px solid var(--da-border);
+  border-radius: 0.55rem;
+  background: var(--da-soft);
+}
+
+.dynamic-admin__item-value strong a {
+  color: var(--da-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dynamic-admin__preview-field > img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  max-height: 420px;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 0.65rem;
+}
+
+@media (max-width: 560px) {
+  .dynamic-admin__item-card-image {
+    max-height: 200px;
+  }
+
+  .dynamic-admin__item-card-images img {
+    height: 96px;
+  }
+}
