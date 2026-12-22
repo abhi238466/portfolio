@@ -1822,3 +1822,458 @@ html.dark .admin-login-toast-info
     transition: none;
   }
 }
+/* =========================================================
+   PORTFOLIO THEME ALIGNMENT — FINAL OVERRIDES
+   Keeps the existing login structure and interactions intact.
+   Uses the portfolio's cool blue / midnight visual language.
+   ========================================================= */
+
+.admin-login-page {
+  --login-accent: #8eafff;
+  --login-accent-strong: #6e91f4;
+  --login-accent-soft: rgba(110, 145, 244, 0.12);
+  --login-border: rgba(111, 139, 184, 0.22);
+  --login-focus: rgba(110, 145, 244, 0.22);
+  --login-surface: #ffffff;
+  --login-text: #172033;
+  --login-muted: #68758b;
+  color-scheme: light;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+/* The application opens in dark mode by default. */
+html.dark .admin-login-page,
+html:not(.light) .admin-login-page {
+  --login-accent: #9ab7ff;
+  --login-accent-strong: #789cff;
+  --login-accent-soft: rgba(120, 156, 255, 0.13);
+  --login-border: rgba(151, 174, 218, 0.17);
+  --login-focus: rgba(120, 156, 255, 0.20);
+  --login-surface: #111a2a;
+  --login-text: #f3f6ff;
+  --login-muted: #a3aec3;
+  color-scheme: dark;
+  background:
+    radial-gradient(ellipse 58% 58% at 8% 8%, rgba(76, 111, 190, 0.19), transparent 68%),
+    radial-gradient(ellipse 48% 54% at 94% 12%, rgba(61, 132, 194, 0.12), transparent 70%),
+    radial-gradient(ellipse 56% 48% at 50% 100%, rgba(91, 85, 176, 0.10), transparent 72%),
+    #090f1b;
+  color: var(--login-text);
+}
+
+html.light .admin-login-page {
+  background:
+    radial-gradient(ellipse 58% 58% at 8% 8%, rgba(93, 132, 214, 0.11), transparent 68%),
+    radial-gradient(ellipse 48% 54% at 94% 12%, rgba(68, 160, 201, 0.08), transparent 70%),
+    #f3f6fc;
+  color: var(--login-text);
+}
+
+.admin-login-grid {
+  opacity: 0.32;
+  background-image:
+    linear-gradient(rgba(91, 117, 163, 0.075) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(91, 117, 163, 0.075) 1px, transparent 1px);
+  background-size: 68px 68px;
+  mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.72) 64%, transparent 100%);
+}
+
+.admin-login-glow-one {
+  background: radial-gradient(circle, rgba(92, 133, 220, 0.20), transparent 70%);
+}
+
+.admin-login-glow-two {
+  background: radial-gradient(circle, rgba(67, 157, 204, 0.15), transparent 70%);
+}
+
+.admin-login-orbit {
+  border-color: rgba(125, 157, 218, 0.10);
+}
+
+.admin-login-orbit-two {
+  border-color: rgba(76, 164, 197, 0.09);
+}
+
+.admin-login-card {
+  width: min(100%, 510px);
+  padding: 30px 38px 22px;
+  border: 1px solid rgba(119, 145, 190, 0.20);
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.91);
+  box-shadow:
+    0 30px 85px rgba(28, 48, 83, 0.13),
+    0 8px 26px rgba(28, 48, 83, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.admin-login-card::before {
+  background: linear-gradient(90deg, transparent, rgba(110, 145, 244, 0.62), transparent);
+}
+
+.admin-login-brand-mark {
+  border-color: rgba(110, 145, 244, 0.24);
+  background: linear-gradient(145deg, rgba(110, 145, 244, 0.15), rgba(67, 165, 205, 0.07));
+  color: #6689e8;
+  box-shadow: 0 8px 22px rgba(76, 117, 207, 0.09);
+}
+
+.admin-login-secure-dot {
+  background: #55b98b;
+  box-shadow: 0 0 0 4px rgba(85, 185, 139, 0.11);
+}
+
+.admin-login-spark {
+  background: rgba(110, 145, 244, 0.11);
+  color: #6689e8;
+}
+
+.admin-login-kicker {
+  color: #6689e8;
+}
+
+.admin-login-heading h1 {
+  color: #172033;
+  letter-spacing: -0.05em;
+}
+
+.admin-login-description {
+  color: #68758b;
+  line-height: 1.65;
+}
+
+.admin-login-field label {
+  color: #344158;
+}
+
+.admin-login-forgot-button {
+  border-color: rgba(110, 145, 244, 0.22);
+  background: rgba(110, 145, 244, 0.075);
+  color: #587bdc;
+}
+
+.admin-login-forgot-button:hover:not(:disabled) {
+  border-color: rgba(110, 145, 244, 0.42);
+  background: rgba(110, 145, 244, 0.13);
+  color: #4168d2;
+  box-shadow: 0 5px 14px rgba(76, 117, 207, 0.10);
+}
+
+.admin-login-input-wrapper {
+  border-color: rgba(91, 111, 148, 0.19);
+  background: rgba(247, 249, 253, 0.92);
+}
+
+.admin-login-input-wrapper:hover {
+  border-color: rgba(91, 125, 190, 0.32);
+}
+
+.admin-login-input-wrapper:focus-within {
+  border-color: rgba(110, 145, 244, 0.62);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(110, 145, 244, 0.11), 0 9px 22px rgba(40, 65, 112, 0.06);
+}
+
+.admin-login-input-icon {
+  color: #8492aa;
+}
+
+.admin-login-input-wrapper input {
+  color: #172033;
+}
+
+.admin-login-input-wrapper input::placeholder {
+  color: #929db0;
+}
+
+.admin-login-password-toggle:hover:not(:disabled) {
+  border-color: rgba(110, 145, 244, 0.18);
+  background: rgba(110, 145, 244, 0.09);
+  color: #587bdc;
+}
+
+.admin-login-submit {
+  border-color: rgba(91, 123, 208, 0.34);
+  background: linear-gradient(135deg, #789cff 0%, #5e82eb 52%, #4e9bc9 100%);
+  color: #fff;
+  box-shadow: 0 13px 28px rgba(78, 119, 215, 0.23), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.admin-login-submit:hover:not(:disabled) {
+  filter: brightness(1.045) saturate(1.04);
+  box-shadow: 0 17px 34px rgba(78, 119, 215, 0.29), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+
+.admin-login-security-note {
+  border-color: rgba(91, 111, 148, 0.13);
+  color: #8490a4;
+}
+
+.admin-login-security-note svg {
+  color: #55a985;
+}
+
+.admin-login-back-button {
+  border-color: rgba(91, 111, 148, 0.16);
+  background: rgba(91, 111, 148, 0.055);
+  color: #65728a;
+}
+
+.admin-login-back-button:hover:not(:disabled) {
+  border-color: rgba(110, 145, 244, 0.28);
+  background: rgba(110, 145, 244, 0.09);
+  color: #587bdc;
+  box-shadow: 0 6px 16px rgba(76, 117, 207, 0.09);
+}
+
+.admin-login-toast {
+  border-color: rgba(119, 145, 190, 0.20);
+  background: rgba(250, 252, 255, 0.97);
+  box-shadow: 0 22px 55px rgba(28, 48, 83, 0.17), 0 7px 20px rgba(28, 48, 83, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.admin-login-toast-close:hover {
+  border-color: rgba(110, 145, 244, 0.25);
+  background: rgba(110, 145, 244, 0.09);
+  color: #587bdc;
+}
+
+.admin-login-toast-loading {
+  border-color: rgba(110, 145, 244, 0.22);
+}
+
+.admin-login-toast-loading .admin-login-toast-icon {
+  background: rgba(110, 145, 244, 0.10);
+  color: #587bdc;
+}
+
+.admin-login-toast-spinner {
+  border-color: rgba(88, 123, 220, 0.20);
+  border-top-color: currentColor;
+}
+
+/* Dark mode — harmonized with the public portfolio's midnight palette. */
+html.dark .admin-login-card,
+html:not(.light) .admin-login-card {
+  border-color: rgba(151, 174, 218, 0.16);
+  background: linear-gradient(145deg, rgba(21, 31, 49, 0.96), rgba(13, 21, 35, 0.96));
+  box-shadow: 0 30px 85px rgba(0, 0, 0, 0.42), 0 8px 26px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+}
+
+html.dark .admin-login-card::before,
+html:not(.light) .admin-login-card::before {
+  background: linear-gradient(90deg, transparent, rgba(137, 169, 255, 0.70), transparent);
+}
+
+html.dark .admin-login-brand-mark,
+html:not(.light) .admin-login-brand-mark {
+  border-color: rgba(137, 169, 255, 0.24);
+  background: linear-gradient(145deg, rgba(120, 156, 255, 0.16), rgba(67, 165, 205, 0.08));
+  color: #a1baff;
+}
+
+html.dark .admin-login-spark,
+html:not(.light) .admin-login-spark {
+  background: rgba(120, 156, 255, 0.13);
+  color: #a1baff;
+}
+
+html.dark .admin-login-kicker,
+html:not(.light) .admin-login-kicker {
+  color: #a1baff;
+}
+
+html.dark .admin-login-heading h1,
+html:not(.light) .admin-login-heading h1 {
+  color: #f2f5ff;
+}
+
+html.dark .admin-login-description,
+html:not(.light) .admin-login-description {
+  color: #a5b1c8;
+}
+
+html.dark .admin-login-field label,
+html:not(.light) .admin-login-field label {
+  color: #d5def0;
+}
+
+html.dark .admin-login-forgot-button,
+html:not(.light) .admin-login-forgot-button {
+  border-color: rgba(137, 169, 255, 0.22);
+  background: rgba(120, 156, 255, 0.09);
+  color: #a9beff;
+}
+
+html.dark .admin-login-forgot-button:hover:not(:disabled),
+html:not(.light) .admin-login-forgot-button:hover:not(:disabled) {
+  border-color: rgba(137, 169, 255, 0.40);
+  background: rgba(120, 156, 255, 0.15);
+  color: #c4d2ff;
+}
+
+html.dark .admin-login-input-wrapper,
+html:not(.light) .admin-login-input-wrapper {
+  border-color: rgba(151, 174, 218, 0.17);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+html.dark .admin-login-input-wrapper:hover,
+html:not(.light) .admin-login-input-wrapper:hover {
+  border-color: rgba(151, 174, 218, 0.28);
+}
+
+html.dark .admin-login-input-wrapper:focus-within,
+html:not(.light) .admin-login-input-wrapper:focus-within {
+  border-color: rgba(137, 169, 255, 0.62);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 4px rgba(120, 156, 255, 0.13), 0 10px 25px rgba(0, 0, 0, 0.20);
+}
+
+html.dark .admin-login-input-icon,
+html:not(.light) .admin-login-input-icon {
+  color: #91a0bb;
+}
+
+html.dark .admin-login-input-wrapper input,
+html:not(.light) .admin-login-input-wrapper input {
+  color: #f2f5ff;
+}
+
+html.dark .admin-login-input-wrapper input::placeholder,
+html:not(.light) .admin-login-input-wrapper input::placeholder {
+  color: #8290a9;
+}
+
+html.dark .admin-login-password-toggle:hover:not(:disabled),
+html:not(.light) .admin-login-password-toggle:hover:not(:disabled) {
+  border-color: rgba(137, 169, 255, 0.18);
+  background: rgba(120, 156, 255, 0.11);
+  color: #b4c6ff;
+}
+
+html.dark .admin-login-submit,
+html:not(.light) .admin-login-submit {
+  border-color: rgba(164, 188, 255, 0.18);
+  background: linear-gradient(135deg, #8eacff 0%, #718ff0 52%, #4e9bc9 100%);
+  color: #081326;
+  box-shadow: 0 14px 30px rgba(83, 119, 220, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+}
+
+html.dark .admin-login-submit:hover:not(:disabled),
+html:not(.light) .admin-login-submit:hover:not(:disabled) {
+  box-shadow: 0 18px 38px rgba(83, 119, 220, 0.31), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+html.dark .admin-login-security-note,
+html:not(.light) .admin-login-security-note {
+  border-color: rgba(151, 174, 218, 0.13);
+  color: #8998b2;
+}
+
+html.dark .admin-login-back-button,
+html:not(.light) .admin-login-back-button {
+  border-color: rgba(151, 174, 218, 0.15);
+  background: rgba(255, 255, 255, 0.045);
+  color: #a4b0c6;
+}
+
+html.dark .admin-login-back-button:hover:not(:disabled),
+html:not(.light) .admin-login-back-button:hover:not(:disabled) {
+  border-color: rgba(137, 169, 255, 0.30);
+  background: rgba(120, 156, 255, 0.10);
+  color: #b4c6ff;
+}
+
+html.dark .admin-login-toast,
+html:not(.light) .admin-login-toast {
+  border-color: rgba(151, 174, 218, 0.17);
+  background: rgba(17, 26, 42, 0.97);
+  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.44), 0 7px 20px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+html.dark .admin-login-toast-content strong,
+html:not(.light) .admin-login-toast-content strong {
+  color: #f1f5ff;
+}
+
+html.dark .admin-login-toast-content p,
+html:not(.light) .admin-login-toast-content p {
+  color: #a5b1c8;
+}
+
+html.dark .admin-login-toast-close,
+html:not(.light) .admin-login-toast-close {
+  border-color: rgba(151, 174, 218, 0.14);
+  background: rgba(255, 255, 255, 0.045);
+  color: #a5b1c8;
+}
+
+html.dark .admin-login-toast-close:hover,
+html:not(.light) .admin-login-toast-close:hover {
+  border-color: rgba(137, 169, 255, 0.28);
+  background: rgba(120, 156, 255, 0.11);
+  color: #b4c6ff;
+}
+
+html.dark .admin-login-toast-loading .admin-login-toast-icon,
+html:not(.light) .admin-login-toast-loading .admin-login-toast-icon {
+  background: rgba(120, 156, 255, 0.12);
+  color: #a9beff;
+}
+
+/* Keep the form comfortable on short screens and small phones. */
+@media (max-width: 700px) {
+  .admin-login-main {
+    align-items: center;
+    padding: 30px 18px;
+  }
+
+  .admin-login-card {
+    max-width: 500px;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-login-main {
+    align-items: center;
+    padding: 24px 14px;
+  }
+
+  .admin-login-card {
+    padding: 24px 20px 19px;
+    border-radius: 22px;
+  }
+
+  .admin-login-heading h1 {
+    font-size: clamp(30px, 8vw, 35px);
+  }
+}
+
+@media (max-width: 360px) {
+  .admin-login-main {
+    padding: 18px 10px;
+  }
+
+  .admin-login-card {
+    padding: 21px 16px 17px;
+  }
+}
+
+@media (max-height: 720px) and (min-width: 701px) {
+  .admin-login-main {
+    align-items: flex-start;
+    padding-top: 18px;
+    padding-bottom: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-login-toast,
+  .admin-login-spinner,
+  .admin-login-toast-spinner {
+    animation: none !important;
+  }
+}
