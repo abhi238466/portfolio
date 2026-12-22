@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 
@@ -277,6 +277,7 @@ function MediaPreview({
                 src={url}
                 alt={label}
                 loading="lazy"
+                decoding="async"
               />
             ) : (
               <>
@@ -1276,9 +1277,10 @@ function PublicHome({
     profile?.photoUrl ||
     "";
 
-  const links = asArray(
-    profile?.links
-  ).filter(visibleItem);
+  const links = useMemo(
+    () => asArray(profile?.links).filter(visibleItem),
+    [profile?.links]
+  );
 
   const githubUrl =
     socialLinks?.github ||
@@ -1322,69 +1324,75 @@ const resumeUrl =
      PUBLIC DATA
   ------------------------------------------------------- */
 
-  const publicProjects = asArray(projects)
-    .filter(visibleItem)
-    .sort(
-      (a, b) =>
-        toNumber(a?.displayOrder) -
-        toNumber(b?.displayOrder)
-    );
+  const publicProjects = useMemo(
+    () => asArray(projects)
+      .filter(visibleItem)
+      .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder)),
+    [projects]
+  );
 
-  const publicExperiences = asArray(
-    experiences
-  )
-    .filter(visibleItem)
-    .sort(
-      (a, b) =>
-        toNumber(a?.displayOrder) -
-        toNumber(b?.displayOrder)
-    );
+  const publicExperiences = useMemo(
+    () => asArray(experiences)
+      .filter(visibleItem)
+      .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder)),
+    [experiences]
+  );
 
-  const publicEducation = asArray(
-    education
-  )
-    .filter(visibleItem)
-    .sort(
-      (a, b) =>
-        toNumber(a?.displayOrder) -
-        toNumber(b?.displayOrder)
-    );
+  const publicEducation = useMemo(
+    () => asArray(education)
+      .filter(visibleItem)
+      .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder)),
+    [education]
+  );
 
-  const publicCertifications = asArray(
-    certifications
-  )
-    .filter(visibleItem)
-    .sort(
-      (a, b) =>
-        toNumber(a?.displayOrder) -
-        toNumber(b?.displayOrder)
-    );
+  const publicCertifications = useMemo(
+    () => asArray(certifications)
+      .filter(visibleItem)
+      .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder)),
+    [certifications]
+  );
+
+  const publicDynamicSections = useMemo(
+    () => asArray(
+      dynamicSections?.sections ||
+      dynamicSections?.data?.sections ||
+      dynamicSections?.data ||
+      dynamicSections
+    )
+      .filter((section) =>
+        section &&
+        section.isActive !== false &&
+        section.isVisible !== false &&
+        section.visible !== false &&
+        section.isPublished !== false &&
+        section.published !== false
+      )
+      .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder)),
+    [dynamicSections]
+  );
 
   /* -------------------------------------------------------
      SKILLS
   ------------------------------------------------------- */
 
-  const skills = [
-    ...new Set(
-      [
-        ...publicProjects.flatMap((item) =>
-          asArray(item?.technologies)
-        ),
-
-        ...publicExperiences.flatMap((item) => [
-          ...asArray(item?.technologies),
-          ...asArray(item?.skills),
-        ]),
-
-        ...publicCertifications.flatMap(
-          (item) => [
+  const skills = useMemo(
+    () => [
+      ...new Set(
+        [
+          ...publicProjects.flatMap((item) => asArray(item?.technologies)),
+          ...publicExperiences.flatMap((item) => [
             ...asArray(item?.technologies),
             ...asArray(item?.skills),
-          ]
-        ),
-      ].filter(Boolean)
-    ),
-  ];
+          ]),
+          ...publicCertifications.flatMap((item) => [
+            ...asArray(item?.technologies),
+            ...asArray(item?.skills),
+          ]),
+        ].filter(Boolean)
+      ),
+    ],
+    [publicProjects, publicExperiences, publicCertifications]
+  );
 
   /* =======================================================
      JSX
@@ -1608,6 +1616,9 @@ const resumeUrl =
                     src={profilePhoto}
                     alt={`${name || "Profile"} profile`}
                     className="public-home-profile-image"
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
                     animate={{ y: [0, -5, 0], scale: [1, 1.012, 1] }}
                     transition={{ duration: 7, repeat: Infinity, ease: "easeInOut" }}
                   />
@@ -2078,21 +2089,16 @@ const resumeUrl =
           ADMIN DYNAMIC SECTIONS
       ================================================= */}
 
-      {(() => {
-        const sections = asArray(dynamicSections?.sections || dynamicSections?.data?.sections || dynamicSections?.data || dynamicSections)
-          .filter((section) => section && section.isActive !== false && section.isVisible !== false && section.visible !== false && section.isPublished !== false && section.published !== false)
-          .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder));
-        return sections.length > 0 ? (
-          <section id="dynamic" className="public-section public-dynamic-root">
-            <SectionHeading eyebrow="06 / DYNAMIC" title="Dynamic" description="Courses, achievements, awards and other sections published from the admin panel." />
-            <div className="public-dynamic-groups">
-              {sections.map((section) => (
-                <DynamicSectionBlock key={section?._id || section?.id || section?.slug} section={section} />
-              ))}
-            </div>
-          </section>
-        ) : null;
-      })()}
+      {publicDynamicSections.length > 0 && (
+        <section id="dynamic" className="public-section public-dynamic-root">
+          <SectionHeading eyebrow="06 / DYNAMIC" title="Dynamic" description="Courses, achievements, awards and other sections published from the admin panel." />
+          <div className="public-dynamic-groups">
+            {publicDynamicSections.map((section) => (
+              <DynamicSectionBlock key={section?._id || section?.id || section?.slug} section={section} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <DetailsModal
         detail={selectedDetail}

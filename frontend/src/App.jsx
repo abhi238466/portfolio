@@ -214,117 +214,200 @@ function PublicPortfolio() {
 
   useEffect(() => {
     let isMounted = true;
+    const abortController = new AbortController();
+
+    const fetchJson = async (endpoint) => {
+      const response = await fetch(
+        `${API_BASE_URL}${endpoint}`,
+        {
+          signal: abortController.signal,
+          headers: {
+            Accept: "application/json",
+          },
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          `Unable to load ${endpoint} (${response.status}).`
+        );
+      }
+
+      return response.json();
+    };
+
+    const normalizeDynamicSections = (dynamicSectionsData) => {
+      const sections =
+        dynamicSectionsData?.sections ||
+        dynamicSectionsData?.data?.sections ||
+        dynamicSectionsData?.dynamicSections ||
+        dynamicSectionsData?.data?.dynamicSections ||
+        dynamicSectionsData?.data ||
+        dynamicSectionsData;
+
+      return Array.isArray(sections)
+        ? sections
+        : [];
+    };
 
     const fetchPortfolioData = async () => {
       try {
         setLoading(true);
         setError("");
 
-        const endpoints = [
-          "/api/profile",
-          "/api/hero",
-          "/api/projects",
-          "/api/experience",
-          "/api/education",
-          "/api/certifications",
-          "/api/dynamic-sections",
-        ];
-
-        const responses = await Promise.all(
-          endpoints.map((endpoint) =>
-            fetch(`${API_BASE_URL}${endpoint}`)
-          )
-        );
-
-        if (responses.some((response) => !response.ok)) {
-          throw new Error(
-            "Unable to load portfolio data."
-          );
-        }
-
-        const [
-          profileData,
-          heroData,
-          projectsData,
-          experienceData,
-          educationData,
-          certificationsData,
-          dynamicSectionsData,
-        ] = await Promise.all(
-          responses.map((response) =>
-            response.json()
-          )
-        );
+        /*
+         * PHASE 1: Load only the data required to build the
+         * initial portfolio view. These requests run together.
+         *
+         * The remaining sections must never delay the first
+         * meaningful public-page render.
+         */
+        const [profileData, heroData] = await Promise.all([
+          fetchJson("/api/profile"),
+          fetchJson("/api/hero"),
+        ]);
 
         const profile = profileData?.profile || {};
         const hero = heroData?.hero || {};
 
         const socialLinks = {};
 
-        (profile.links || []).forEach((link) => {
-          if (link.visible && link.type) {
-            socialLinks[link.type] = link.url;
-          }
-        });
-
-        if (isMounted) {
-          setPortfolioData({
-            profile: {
-              ...profile,
-              primaryRole: profile.headline || "",
-              photoUrl:
-                profile.profilePhoto?.visible !== false
-                  ? profile.profilePhoto?.url || ""
-                  : "",
-            },
-
-            hero: {
-              ...hero,
-              introduction: hero.description || "",
-              roles: (hero.animatedTitles || [])
-                .sort(
-                  (a, b) =>
-                    a.displayOrder - b.displayOrder
-                )
-                .filter((item) => item.visible !== false)
-                .map((item) => item.text),
-            },
-
-            projects: projectsData?.projects || [],
-            experiences:
-              experienceData?.experiences || [],
-            education:
-              educationData?.education || [],
-            certifications:
-              certificationsData?.certifications || [],
-
-            dynamicSections: (() => {
-              const sections =
-                dynamicSectionsData?.sections ||
-                dynamicSectionsData?.data?.sections ||
-                dynamicSectionsData?.dynamicSections ||
-                dynamicSectionsData?.data?.dynamicSections ||
-                dynamicSectionsData?.data ||
-                dynamicSectionsData;
-
-              return Array.isArray(sections)
-                ? sections
-                : [];
-            })(),
-
-            socialLinks,
+        (Array.isArray(profile.links) ? profile.links : [])
+          .forEach((link) => {
+            if (link?.visible && link?.type) {
+              socialLinks[link.type] = link.url;
+            }
           });
-        }
-      } catch (fetchError) {
-        console.error(
-          "Portfolio data loading failed:",
-          fetchError
-        );
 
-        if (isMounted) {
-          setError(
-            "Unable to load portfolio data."
+        if (!isMounted) {
+          return;
+        }
+
+        setPortfolioData((previousData) => ({
+          ...previousData,
+
+          profile: {
+            ...profile,
+            primaryRole: profile.headline || "",
+            photoUrl:
+              profile.profilePhoto?.visible !== false
+                ? profile.profilePhoto?.url || ""
+                : "",
+          },
+
+          hero: {
+            ...hero,
+            introduction: hero.description || "",
+            roles: (Array.isArray(hero.animatedTitles)
+              ? [...hero.animatedTitles]
+              : []
+            )
+              .sort(
+                (a, b) =>
+                  (a?.displayOrder ?? 0) -
+                  (b?.displayOrder ?? 0)
+              )
+              .filter((item) => item?.visible !== false)
+              .map((item) => item?.text)
+              .filter(Boolean),
+          },
+
+          socialLinks,
+        }));
+
+        /*
+         * Release the initial loading screen immediately after
+         * Profile and Hero are ready. PublicHome can now render
+         * while the other API requests continue in the background.
+         */
+        setLoading(false);
+
+        /*
+         * PHASE 2: Load all remaining portfolio sections in
+         * parallel. Each section updates independently as soon
+         * as its own API response is available.
+         *
+         * A failure in one secondary endpoint must not block
+         * the other sections or replace the complete page with
+         * a full-screen error.
+         */
+        const backgroundSections = [
+          {
+            endpoint: "/api/projects",
+            key: "projects",
+            getValue: (data) =>
+              Array.isArray(data?.projects)
+                ? data.projects
+                : [],
+          },
+          {
+            endpoint: "/api/experience",
+            key: "experiences",
+            getValue: (data) =>
+              Array.isArray(data?.experiences)
+                ? data.experiences
+                : [],
+          },
+          {
+            endpoint: "/api/education",
+            key: "education",
+            getValue: (data) =>
+              Array.isArray(data?.education)
+                ? data.education
+                : [],
+          },
+          {
+            endpoint: "/api/certifications",
+            key: "certifications",
+            getValue: (data) =>
+              Array.isArray(data?.certifications)
+                ? data.certifications
+                : [],
+          },
+          {
+            endpoint: "/api/dynamic-sections",
+            key: "dynamicSections",
+            getValue: normalizeDynamicSections,
+          },
+        ];
+
+        await Promise.all(
+          backgroundSections.map(async (section) => {
+            try {
+              const sectionData = await fetchJson(
+                section.endpoint
+              );
+
+              if (isMounted) {
+                setPortfolioData((previousData) => ({
+                  ...previousData,
+                  [section.key]: section.getValue(sectionData),
+                }));
+              }
+            } catch (sectionError) {
+              if (
+                sectionError?.name !== "AbortError"
+              ) {
+                console.error(
+                  `Portfolio section loading failed (${section.key}):`,
+                  sectionError
+                );
+              }
+            }
+          })
+        );
+      } catch (fetchError) {
+        if (fetchError?.name !== "AbortError") {
+          console.error(
+            "Portfolio data loading failed:",
+            fetchError
           );
+
+          if (isMounted) {
+            setError(
+              "Unable to load portfolio data."
+            );
+          }
         }
       } finally {
         if (isMounted) {
@@ -337,6 +420,7 @@ function PublicPortfolio() {
 
     return () => {
       isMounted = false;
+      abortController.abort();
     };
   }, []);
 
