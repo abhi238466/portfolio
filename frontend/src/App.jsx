@@ -123,6 +123,23 @@ const AdminCertifications = lazy(
     )
 );
 
+
+/*
+ * DYNAMIC SECTIONS CMS MODULE
+ *
+ * Lazy-loaded and protected using the same backend
+ * admin-session verification as the other CMS modules.
+ *
+ * Direct access:
+ * /admin/dynamic-sections
+ */
+const AdminDynamicSections = lazy(
+  () =>
+    import(
+      "./pages/Admin/DynamicSections/AdminDynamicSections"
+    )
+);
+
 /* =========================================================
    API CONFIGURATION
    ========================================================= */
@@ -928,6 +945,28 @@ function App() {
         element={
           <ProtectedAdminModule>
             <AdminCertifications />
+          </ProtectedAdminModule>
+        }
+      />
+
+
+      {/* ===================================================
+          PROTECTED ADMIN DYNAMIC SECTIONS
+          ===================================================
+
+          Direct URL:
+          /admin/dynamic-sections
+
+          Uses the existing ProtectedAdminModule wrapper.
+          The backend admin APIs must independently enforce
+          protectAdmin; this frontend guard is not a substitute.
+          =================================================== */}
+
+      <Route
+        path="/admin/dynamic-sections"
+        element={
+          <ProtectedAdminModule>
+            <AdminDynamicSections />
           </ProtectedAdminModule>
         }
       />

@@ -116,6 +116,17 @@ const certificationRoutes = require("./routes/certificationRoutes");
 
 /*
 |--------------------------------------------------------------------------
+| DYNAMIC SECTIONS
+|--------------------------------------------------------------------------
+*/
+
+const {
+  publicDynamicSectionRouter,
+  adminDynamicSectionRouter,
+} = require("./routes/dynamicSectionRoutes");
+
+/*
+|--------------------------------------------------------------------------
 | APP INITIALIZATION
 |--------------------------------------------------------------------------
 */
@@ -559,6 +570,45 @@ app.use(
 app.use(
   "/api/certifications",
   certificationRoutes
+);
+
+/*
+|--------------------------------------------------------------------------
+| PUBLIC DYNAMIC SECTION ROUTES
+|--------------------------------------------------------------------------
+|
+| Base:
+| /api/dynamic-sections
+|
+| Public endpoints return only public-safe sections and items.
+| No admin authentication is required for public read operations.
+|
+*/
+
+app.use(
+  "/api/dynamic-sections",
+  publicDynamicSectionRouter
+);
+
+/*
+|--------------------------------------------------------------------------
+| ADMIN DYNAMIC SECTION CMS ROUTES
+|--------------------------------------------------------------------------
+|
+| Base:
+| /api/admin/dynamic-sections
+|
+| Authentication and authorization are enforced inside
+| adminDynamicSectionRouter using protectAdmin.
+|
+| Section and item management, image upload and image deletion
+| are all protected by the router-level middleware.
+|
+*/
+
+app.use(
+  "/api/admin/dynamic-sections",
+  adminDynamicSectionRouter
 );
 
 /*

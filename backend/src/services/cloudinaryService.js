@@ -24,6 +24,9 @@ const EDUCATION_FOLDER =
 const CERTIFICATION_FOLDER =
   "portfolio/certifications";
 
+const DYNAMIC_SECTIONS_FOLDER =
+  "portfolio/dynamic-sections";
+
 /*
 |--------------------------------------------------------------------------
 | Constants
@@ -369,6 +372,63 @@ const uploadProjectImage = async (
         false,
     },
     "Cloudinary project image upload returned no result."
+  );
+
+  return buildFileResponse(
+    file,
+    result,
+    result.secure_url
+  );
+};
+
+/*
+|--------------------------------------------------------------------------
+| Upload Dynamic Section Image
+|--------------------------------------------------------------------------
+|
+| Dynamic Section images are public image assets.
+| They use their own Cloudinary folder and upload function.
+| Original aspect ratio is preserved; no crop or forced dimensions
+| are applied.
+|
+*/
+
+const uploadDynamicSectionImage = async (
+  file
+) => {
+  validateFile(
+    file,
+    "Dynamic Section image file is required."
+  );
+
+  validateMimeType(
+    file,
+    ALLOWED_IMAGE_MIME_TYPES,
+    "Dynamic Section image must be JPG, JPEG, PNG, or WEBP."
+  );
+
+  const result = await uploadBuffer(
+    file,
+    {
+      folder:
+        DYNAMIC_SECTIONS_FOLDER,
+
+      resource_type:
+        "image",
+
+      type:
+        "upload",
+
+      use_filename:
+        true,
+
+      unique_filename:
+        true,
+
+      overwrite:
+        false,
+    },
+    "Cloudinary Dynamic Section image upload returned no result."
   );
 
   return buildFileResponse(
@@ -798,6 +858,22 @@ const deleteProjectImage = async (
 
 /*
 |--------------------------------------------------------------------------
+| Delete Dynamic Section Image
+|--------------------------------------------------------------------------
+*/
+
+const deleteDynamicSectionImage = async (
+  publicId
+) => {
+  return deleteCloudinaryAsset(
+    publicId,
+    "image",
+    "upload"
+  );
+};
+
+/*
+|--------------------------------------------------------------------------
 | Delete Experience Document
 |--------------------------------------------------------------------------
 */
@@ -866,6 +942,8 @@ module.exports = {
 
   CERTIFICATION_FOLDER,
 
+  DYNAMIC_SECTIONS_FOLDER,
+
   uploadProfilePhoto,
 
   uploadResume,
@@ -877,6 +955,8 @@ module.exports = {
   uploadEducationDocument,
 
   uploadCertificationDocument,
+
+  uploadDynamicSectionImage,
 
   generateSignedUrl,
 
@@ -901,4 +981,6 @@ module.exports = {
   deleteEducationDocument,
 
   deleteCertificationDocument,
+
+  deleteDynamicSectionImage,
 };

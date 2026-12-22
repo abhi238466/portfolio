@@ -1,0 +1,1303 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import DynamicFieldEditor from "../components/DynamicFieldEditor";
+import DynamicTimeline from "../components/DynamicTimeline";
+import "./AdminDynamicSections.css";
+
+/*
+|--------------------------------------------------------------------------
+| Dynamic Sections - Admin Workspace
+|--------------------------------------------------------------------------
+|
+| API base:
+|   GET    /api/admin/dynamic-sections
+|   POST   /api/admin/dynamic-sections
+|   GET    /api/admin/dynamic-sections/:sectionId
+|   PATCH  /api/admin/dynamic-sections/:sectionId
+|   PATCH  /api/admin/dynamic-sections/:sectionId/status
+|   DELETE /api/admin/dynamic-sections/:sectionId
+|   PATCH  /api/admin/dynamic-sections/reorder
+|
+|   GET    /api/admin/dynamic-sections/:sectionId/items
+|   POST   /api/admin/dynamic-sections/:sectionId/items
+|   GET    /api/admin/dynamic-sections/items/:itemId
+|   PATCH  /api/admin/dynamic-sections/items/:itemId
+|   PATCH  /api/admin/dynamic-sections/items/:itemId/status
+|   DELETE /api/admin/dynamic-sections/items/:itemId
+|   PATCH  /api/admin/dynamic-sections/:sectionId/items/reorder
+|
+|   POST   /api/admin/dynamic-sections/items/:itemId/images
+|   POST   /api/admin/dynamic-sections/items/:itemId/images/bulk
+|   DELETE /api/admin/dynamic-sections/items/:itemId/images
+|
+| Authentication:
+|   Uses same-origin/session cookies (credentials: include).
+|   If the project uses a different API base, set VITE_API_URL.
+|
+| Public placement:
+|   This admin page manages content and public visibility. The existing
+|   backend schema does not currently define a page-slot/placement property.
+|   Public frontend should later render the public API sections in a dedicated
+|   Dynamic Sections outlet, between explicitly chosen page regions. Do not
+|   inject arbitrary HTML or overwrite existing static sections.
+|--------------------------------------------------------------------------
+*/
+
+const API_BASE = String(
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/+$/, "");
+
+const API_ROOT = `${API_BASE}/api/admin/dynamic-sections`;
+
+const FIELD_TYPES = {
+  text: "Short text",
+  textarea: "Long text",
+  url: "URL",
+  number: "Number",
+  date: "Date",
+  select: "Select",
+  checkbox: "Checkbox",
+  "single-link": "Single link",
+  "multiple-links": "Multiple links",
+  "single-image": "Single image",
+  "multiple-images": "Multiple images",
+};
+
+const EMPTY_SECTION = {
+  title: "",
+  slug: "",
+  subtitle: "",
+  description: "",
+  fields: [],
+  isVisible: false,
+  isFeatured: false,
+  displayOrder: 0,
+  isActive: true,
+};
+
+const EMPTY_TIMELINE = {
+  enabled: false,
+  startDate: "",
+  endDate: "",
+  isOngoing: false,startLabel: "Started",
+  endLabel: "Completed",
+  description: "",
+};
+
+const EMPTY_ITEM = {
+  title: "",
+  subtitle: "",
+  description: "",
+  values: {},
+  links: [],
+  media: [],
+  timeline: { ...EMPTY_TIMELINE },
+  isVisible: true,
+  isActive: true,
+  isFeatured: false,
+  displayOrder: 0,
+};
+
+const getId = (record) => String(record?._id || record?.id || "");
+
+const getErrorMessage = (error, fallback) =>
+  error?.message || fallback || "Something went wrong.";
+
+const unwrapData = (payload) => payload?.data?.data || payload?.data || payload;
+
+const request = async (path, options = {}) => {
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+
+  const response = await fetch(`${API_ROOT}${path}`, {
+    credentials: "include",
+    ...options,
+    headers: {
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
+      ...(options.headers || {}),
+    },
+  });
+
+  const contentType = response.headers.get("content-type") || "";
+  const payload = contentType.includes("application/json")
+    ? await response.json()
+    : { message: await response.text() };
+
+  if (!response.ok || payload?.success === false) {
+    throw new Error(
+      payload?.message ||
+        payload?.error?.message ||
+        `Request failed (${response.status}).`
+    );
+  }
+
+  return unwrapData(payload);
+};
+
+const jsonRequest = (method, body) => ({
+  method,
+  body: JSON.stringify(body),
+});
+
+const slugify = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 120);
+
+const safeArray = (value) => (Array.isArray(value) ? value : []);
+
+const normalizeSection = (section) => ({
+  ...EMPTY_SECTION,
+  ...(section || {}),
+  fields: safeArray(section?.fields),
+});
+
+const normalizeItem = (item) => ({
+  ...EMPTY_ITEM,
+  ...(item || {}),
+  values:
+    item?.values && typeof item.values === "object" && !Array.isArray(item.values)
+      ? item.values
+      : {},
+  links: safeArray(item?.links),
+  media: safeArray(item?.media),
+  timeline: { ...EMPTY_TIMELINE, ...(item?.timeline || {}) },
+});
+
+const formatDate = (value) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+const getFieldValue = (item, field) => {
+  const value = item?.values?.[field.key];
+  if (value !== undefined && value !== null) return value;
+
+  if (field.type === "single-link") {
+    return item?.links?.find((link) => link.fieldKey === field.key) || null;
+  }
+
+  if (field.type === "multiple-links") {
+    return item?.links?.filter((link) => link.fieldKey === field.key) || [];
+  }
+
+  if (field.type === "single-image") {
+    return item?.media?.find((media) => media.fieldKey === field.key) || null;
+  }
+
+  if (field.type === "multiple-images") {
+    return item?.media?.filter((media) => media.fieldKey === field.key) || [];
+  }
+
+  return "";
+};
+
+const DynamicSectionsAdmin = () => {
+  const [sections, setSections] = useState([]);
+  const [selectedSectionId, setSelectedSectionId] = useState("");
+  const [items, setItems] = useState([]);
+  const [sectionDraft, setSectionDraft] = useState(EMPTY_SECTION);
+  const [itemDraft, setItemDraft] = useState(EMPTY_ITEM);
+  const [sectionModalOpen, setSectionModalOpen] = useState(false);
+  const [itemModalOpen, setItemModalOpen] = useState(false);
+  const [editingSectionId, setEditingSectionId] = useState("");
+  const [editingItemId, setEditingItemId] = useState("");
+  const [loadingSections, setLoadingSections] = useState(true);
+  const [loadingItems, setLoadingItems] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [uploadingField, setUploadingField] = useState("");
+  const [pageError, setPageError] = useState("");
+  const [pageNotice, setPageNotice] = useState("");
+  const [itemSearch, setItemSearch] = useState("");
+
+  const selectedSection = useMemo(
+    () => sections.find((section) => getId(section) === selectedSectionId) || null,
+    [sections, selectedSectionId]
+  );
+
+  const activeFields = useMemo(
+    () =>
+      safeArray(selectedSection?.fields)
+        .filter((field) => field.isActive !== false)
+        .sort((a, b) => Number(a.displayOrder || 0) - Number(b.displayOrder || 0)),
+    [selectedSection]
+  );
+
+  const filteredItems = useMemo(() => {
+    const query = itemSearch.trim().toLowerCase();
+    if (!query) return items;
+
+    return items.filter((item) => {
+      const searchable = [
+        item.title,
+        item.subtitle,
+        item.description,
+        ...Object.values(item.values || {}).map((value) =>
+          typeof value === "object" ? JSON.stringify(value) : String(value)
+        ),
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return searchable.includes(query);
+    });
+  }, [items, itemSearch]);
+
+  const loadSections = useCallback(async (preferredId = "") => {
+    setLoadingSections(true);
+    setPageError("");
+
+    try {
+      const data = await request("");
+      const nextSections = safeArray(data?.sections).map(normalizeSection);
+      setSections(nextSections);
+
+      setSelectedSectionId((currentId) => {
+        if (
+          preferredId &&
+          nextSections.some((section) => getId(section) === preferredId)
+        ) {
+          return preferredId;
+        }
+
+        if (nextSections.some((section) => getId(section) === currentId)) {
+          return currentId;
+        }
+
+        return getId(nextSections[0]);
+      });
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Unable to load dynamic sections."));
+    } finally {
+      setLoadingSections(false);
+    }
+  }, []);
+
+  const loadItems = useCallback(async (sectionId) => {
+    if (!sectionId) {
+      setItems([]);
+      return;
+    }
+
+    setLoadingItems(true);
+    setPageError("");
+
+    try {
+      const data = await request(`/${encodeURIComponent(sectionId)}/items`);
+      setItems(safeArray(data?.items).map(normalizeItem));
+    } catch (error) {
+      setItems([]);
+      setPageError(getErrorMessage(error, "Unable to load section items."));
+    } finally {
+      setLoadingItems(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSections();
+  }, [loadSections]);
+
+  useEffect(() => {
+    if (selectedSectionId) {
+      loadItems(selectedSectionId);
+    } else {
+      setItems([]);
+    }
+  }, [selectedSectionId, loadItems]);
+
+  const notify = (message) => {
+    setPageNotice(message);
+    window.setTimeout(() => setPageNotice(""), 3500);
+  };
+
+  const openCreateSection = () => {
+    setEditingSectionId("");
+    setSectionDraft({
+      ...EMPTY_SECTION,
+      fields: [],
+      displayOrder: sections.length,
+    });
+    setSectionModalOpen(true);
+  };
+
+  const openEditSection = async (section) => {
+    const sectionId = getId(section);
+    setPageError("");
+
+    try {
+      const data = await request(`/${encodeURIComponent(sectionId)}`);
+      const latest = normalizeSection(data?.section || section);
+      setEditingSectionId(sectionId);
+      setSectionDraft(latest);
+      setSectionModalOpen(true);
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Unable to open section editor."));
+    }
+  };
+
+  const saveSection = async (event) => {
+    event.preventDefault();
+    if (saving) return;
+
+    const title = sectionDraft.title.trim();
+    if (!title) {
+      setPageError("Section title is required.");
+      return;
+    }
+
+    const payload = {
+      title,
+      slug: slugify(sectionDraft.slug || title),
+      subtitle: sectionDraft.subtitle.trim(),
+      description: sectionDraft.description.trim(),
+      fields: safeArray(sectionDraft.fields),
+      isVisible: Boolean(sectionDraft.isVisible),
+      isFeatured: Boolean(sectionDraft.isFeatured),
+      displayOrder: Number(sectionDraft.displayOrder || 0),
+      isActive: Boolean(sectionDraft.isActive),
+    };
+
+    setSaving(true);
+    setPageError("");
+
+    try {
+      const data = editingSectionId
+        ? await request(`/${encodeURIComponent(editingSectionId)}`, jsonRequest("PATCH", payload))
+        : await request("", jsonRequest("POST", payload));
+
+      const savedSection = normalizeSection(data?.section);
+      setSectionModalOpen(false);
+      setSectionDraft(EMPTY_SECTION);
+      notify(editingSectionId ? "Section updated." : "Section created.");
+      await loadSections(getId(savedSection));
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Unable to save section."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteSection = async (section) => {
+    const sectionId = getId(section);
+    const confirmed = window.confirm(
+      `Delete "${section.title}" and all its items? This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setPageError("");
+    try {
+      await request(`/${encodeURIComponent(sectionId)}`, { method: "DELETE" });
+      notify("Section and its items deleted.");
+      await loadSections(selectedSectionId === sectionId ? "" : selectedSectionId);
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Unable to delete section."));
+    }
+  };
+
+  const toggleSectionStatus = async (section, property) => {
+    const sectionId = getId(section);
+    const nextValue = !section[property];
+
+    try {
+      const data = await request(
+        `/${encodeURIComponent(sectionId)}/status`,
+        jsonRequest("PATCH", { [property]: nextValue })
+      );
+
+      const updated = normalizeSection(data?.section);
+      setSections((current) =>
+        current.map((entry) => (getId(entry) === sectionId ? updated : entry))
+      );
+      notify(property === "isVisible"
+        ? `Section ${nextValue ? "made public" : "hidden"}.`
+        : `Section ${nextValue ? "activated" : "deactivated"}.`);
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Unable to update section status."));
+    }
+  };
+
+  const moveSection = async (index, direction) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= sections.length) return;
+
+    const next = [...sections];
+    [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+    setSections(next);
+
+    try {
+      const data = await request(
+        "/reorder",
+        jsonRequest("PATCH", { orderedIds: next.map(getId) })
+      );
+      if (Array.isArray(data?.sections)) setSections(data.sections.map(normalizeSection));
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Unable to reorder sections."));
+      await loadSections(selectedSectionId);
+    }
+  };
+
+  const openCreateItem = () => {
+    if (!selectedSection) return;
+
+    const values = {};
+    activeFields.forEach((field) => {
+      if (field.type === "checkbox") {
+        values[field.key] = Boolean(field.defaultValue);
+      } else if (
+        !["single-link", "multiple-links", "single-image", "multiple-images"].includes(field.type)
+      ) {
+        values[field.key] = field.defaultValue ?? "";
+      }
+    });
+
+    setEditingItemId("");
+    setItemDraft({
+      ...EMPTY_ITEM,
+      values,
+      displayOrder: items.length,
+      timeline: { ...EMPTY_TIMELINE },
+    });
+    setItemModalOpen(true);
+  };
+
+  const openEditItem = async (item) => {
+    const itemId = getId(item);
+    setPageError("");
+
+    try {
+      const data = await request(`/items/${encodeURIComponent(itemId)}`);
+      setEditingItemId(itemId);
+      setItemDraft(normalizeItem(data?.item || item));
+      setItemModalOpen(true);
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Unable to open item editor."));
+    }
+  };
+
+  const saveItem = async (event) => {
+    event.preventDefault();
+    if (!selectedSection || saving) return;
+
+    const requiredMissing = activeFields.find((field) => {
+      if (!field.isRequired) return false;
+      if (["single-image", "multiple-images", "single-link", "multiple-links"].includes(field.type)) {
+        return false;
+      }
+      const value = itemDraft.values?.[field.key];
+      return value === undefined || value === null || String(value).trim() === "";
+    });
+
+    if (requiredMissing) {
+      setPageError(`${requiredMissing.label} is required.`);
+      return;
+    }
+
+    const payload = {
+      title: itemDraft.title.trim(),
+      subtitle: itemDraft.subtitle.trim(),
+      description: itemDraft.description.trim(),
+      values: itemDraft.values || {},
+      links: itemDraft.links || [],
+      media: itemDraft.media || [],
+      timeline: itemDraft.timeline?.enabled
+        ? itemDraft.timeline
+        : { enabled: false },
+      isVisible: Boolean(itemDraft.isVisible),
+      isActive: Boolean(itemDraft.isActive),
+      isFeatured: Boolean(itemDraft.isFeatured),
+      displayOrder: Number(itemDraft.displayOrder || 0),
+    };
+
+    setSaving(true);
+    setPageError("");
+
+    try {
+      const data = editingItemId
+        ? await request(`/items/${encodeURIComponent(editingItemId)}`, jsonRequest("PATCH", payload))
+        : await request(`/${encodeURIComponent(selectedSectionId)}/items`, jsonRequest("POST", payload));
+
+      const savedItem = normalizeItem(data?.item);
+      setItemModalOpen(false);
+      setItemDraft(EMPTY_ITEM);
+      notify(editingItemId ? "Item updated." : "Item created.");
+      await loadItems(selectedSectionId);
+      if (getId(savedItem)) {
+        setItems((current) => {
+          const exists = current.some((entry) => getId(entry) === getId(savedItem));
+          return exists
+            ? current.map((entry) => getId(entry) === getId(savedItem) ? savedItem : entry)
+            : [...current, savedItem];
+        });
+      }
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Unable to save item."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteItem = async (item) => {
+    const itemId = getId(item);
+    if (!window.confirm(`Delete "${item.title || "this item"}"?`)) return;
+
+    try {
+      await request(`/items/${encodeURIComponent(itemId)}`, { method: "DELETE" });
+      setItems((current) => current.filter((entry) => getId(entry) !== itemId));
+      notify("Item deleted.");
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Unable to delete item."));
+    }
+  };
+
+  const toggleItemStatus = async (item, property) => {
+    const itemId = getId(item);
+    const nextValue = !item[property];
+
+    try {
+      const data = await request(
+        `/items/${encodeURIComponent(itemId)}/status`,
+        jsonRequest("PATCH", { [property]: nextValue })
+      );
+      const updated = normalizeItem(data?.item);
+      setItems((current) =>
+        current.map((entry) => (getId(entry) === itemId ? updated : entry))
+      );
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Unable to update item status."));
+    }
+  };
+
+  const moveItem = async (index, direction) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= items.length) return;
+
+    const next = [...items];
+    [next[index], next[targetIndex]] = [next[targetIndex], next[index]];
+    setItems(next);
+
+    try {
+      const data = await request(
+        `/${encodeURIComponent(selectedSectionId)}/items/reorder`,
+        jsonRequest("PATCH", { orderedIds: next.map(getId) })
+      );
+      if (Array.isArray(data?.items)) setItems(data.items.map(normalizeItem));
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Unable to reorder items."));
+      await loadItems(selectedSectionId);
+    }
+  };
+
+  const updateItemValue = (key, value) => {
+    setItemDraft((current) => ({
+      ...current,
+      values: { ...(current.values || {}), [key]: value },
+    }));
+  };
+
+  const uploadImages = async (field, fileList) => {
+    if (!editingItemId) {
+      setPageError("Pehle item save karein, uske baad images upload karein.");
+      return;
+    }
+
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+
+    const isMultiple = field.type === "multiple-images";
+    const formData = new FormData();
+    formData.append("fieldKey", field.key);
+    files.forEach((file) => formData.append(isMultiple ? "images" : "image", file));
+
+    setUploadingField(field.key);
+    setPageError("");
+
+    try {
+      const path = isMultiple
+        ? `/items/${encodeURIComponent(editingItemId)}/images/bulk`
+        : `/items/${encodeURIComponent(editingItemId)}/images`;
+
+      const data = await request(path, {
+        method: "POST",
+        body: formData,
+      });
+
+      const updated = normalizeItem(data?.item);
+      setItemDraft(updated);
+      await loadItems(selectedSectionId);
+      notify("Image upload completed.");
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Image upload failed."));
+    } finally {
+      setUploadingField("");
+    }
+  };
+
+  const deleteImage = async (media) => {
+    if (!editingItemId || !media?.publicId) return;
+    if (!window.confirm("Delete this image permanently?")) return;
+
+    try {
+      const data = await request(`/items/${encodeURIComponent(editingItemId)}/images`, {
+        method: "DELETE",
+        body: JSON.stringify({ publicId: media.publicId }),
+      });
+      setItemDraft(normalizeItem(data?.item));
+      await loadItems(selectedSectionId);
+      notify("Image deleted.");
+    } catch (error) {
+      setPageError(getErrorMessage(error, "Unable to delete image."));
+    }
+  };
+
+  const renderFieldInput = (field) => {
+    const value = itemDraft.values?.[field.key] ?? "";
+    const common = {
+      id: `dynamic-item-${field.key}`,
+      disabled: saving,
+      required: Boolean(field.isRequired),
+    };
+
+    if (field.type === "textarea") {
+      return (
+        <textarea
+          {...common}
+          rows={4}
+          placeholder={field.placeholder || ""}
+          value={value}
+          onChange={(event) => updateItemValue(field.key, event.target.value)}
+          minLength={field.minLength ?? undefined}
+          maxLength={field.maxLength ?? undefined}
+        />
+      );
+    }
+
+    if (field.type === "select") {
+      return (
+        <select
+          {...common}
+          value={value}
+          onChange={(event) => updateItemValue(field.key, event.target.value)}
+        >
+          <option value="">Select {field.label}</option>
+          {safeArray(field.options).map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      );
+    }
+
+    if (field.type === "checkbox") {
+      return (
+        <label className="dynamic-admin__checkbox-control">
+          <input
+            type="checkbox"
+            checked={Boolean(value)}
+            onChange={(event) => updateItemValue(field.key, event.target.checked)}
+            disabled={saving}
+          />
+          <span>{field.placeholder || field.label}</span>
+        </label>
+      );
+    }
+
+    if (field.type === "single-link" || field.type === "multiple-links") {
+      return (
+        <div className="dynamic-admin__link-note">
+          {field.type === "single-link"
+            ? "Single labelled link upload is managed in the item links editor."
+            : "Multiple labelled links are managed in the item links editor."}
+          <button
+            type="button"
+            className="dynamic-admin__small-button"
+            onClick={() => {
+              const current = [...(itemDraft.links || [])];
+              const label = window.prompt("Link label (e.g. Official Website)");
+              if (!label) return;
+              const url = window.prompt("Full URL (https://...)");
+              if (!url) return;
+              current.push({ fieldKey: field.key, label: label.trim(), url: url.trim() });
+              setItemDraft((previous) => ({ ...previous, links: current }));
+            }}
+            disabled={saving}
+          >
+            Add link
+          </button>
+          {safeArray(itemDraft.links)
+            .filter((link) => link.fieldKey === field.key)
+            .map((link, index) => (
+              <div className="dynamic-admin__link-row" key={`${link.url}-${index}`}>
+                <a href={link.url} target="_blank" rel="noreferrer">{link.label || link.url}</a>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setItemDraft((previous) => ({
+                      ...previous,
+                      links: previous.links.filter((entry) => entry !== link),
+                    }))
+                  }
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+        </div>
+      );
+    }
+
+    if (MEDIA_FIELD_TYPES.has(field.type)) {
+      const media = safeArray(itemDraft.media).filter((entry) => entry.fieldKey === field.key);
+      return (
+        <div className="dynamic-admin__media-editor">
+          <label className="dynamic-admin__upload-button">
+            {uploadingField === field.key ? "Uploading..." : "Choose image"}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple={field.type === "multiple-images"}
+              disabled={!editingItemId || saving || Boolean(uploadingField)}
+              onChange={(event) => {
+                uploadImages(field, event.target.files);
+                event.target.value = "";
+              }}
+            />
+          </label>
+          {!editingItemId ? (
+            <small>Item ko pehle save karein; phir image upload enable hoga.</small>
+          ) : null}
+          <div className="dynamic-admin__media-grid">
+            {media.map((entry) => (
+              <div className="dynamic-admin__media-thumb" key={entry.publicId}>
+                <img src={entry.secureUrl} alt={entry.altText || field.label} />
+                <button type="button" onClick={() => deleteImage(entry)}>×</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    const inputType =
+      field.type === "number" ? "number" :
+      field.type === "date" ? "date" :
+      field.type === "url" ? "url" : "text";
+
+    return (
+      <input
+        {...common}
+        type={inputType}
+        placeholder={field.placeholder || ""}
+        value={value}
+        onChange={(event) =>
+          updateItemValue(
+            field.key,
+            field.type === "number" && event.target.value !== ""
+              ? Number(event.target.value)
+              : event.target.value
+          )
+        }
+        min={field.type === "number" ? field.minValue ?? undefined : undefined}
+        max={field.type === "number" ? field.maxValue ?? undefined : undefined}
+        minLength={field.minLength ?? undefined}
+        maxLength={field.maxLength ?? undefined}
+      />
+    );
+  };
+
+  if (loadingSections) {
+    return (
+      <main className="dynamic-admin">
+        <div className="dynamic-admin__loading">Loading Dynamic Sections...</div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="dynamic-admin">
+      <header className="dynamic-admin__page-header">
+        <div>
+          <span className="dynamic-admin__eyebrow">Portfolio CMS</span>
+          <h1>Dynamic Sections</h1>
+          <p>Create reusable portfolio sections and manage their content without adding new page-specific code.</p>
+        </div>
+        <button type="button" className="dynamic-admin__primary" onClick={openCreateSection}>
+          + Create section
+        </button>
+      </header>
+
+      {pageError ? (
+        <div className="dynamic-admin__alert dynamic-admin__alert--error" role="alert">
+          {pageError}
+          <button type="button" onClick={() => setPageError("")} aria-label="Dismiss error">×</button>
+        </div>
+      ) : null}
+      {pageNotice ? (
+        <div className="dynamic-admin__alert dynamic-admin__alert--success" role="status">
+          {pageNotice}
+        </div>
+      ) : null}
+
+      <div className="dynamic-admin__layout">
+        <aside className="dynamic-admin__sidebar">
+          <div className="dynamic-admin__sidebar-heading">
+            <div>
+              <h2>Your sections</h2>
+              <span>{sections.length} configured</span>
+            </div>
+            <button type="button" onClick={() => loadSections(selectedSectionId)} title="Refresh sections">
+              ↻
+            </button>
+          </div>
+
+          {sections.length === 0 ? (
+            <div className="dynamic-admin__sidebar-empty">
+              <p>No sections created yet.</p>
+              <button type="button" onClick={openCreateSection}>Create your first section</button>
+            </div>
+          ) : (
+            <div className="dynamic-admin__section-list">
+              {sections.map((section, index) => {
+                const active = getId(section) === selectedSectionId;
+                return (
+                  <div
+                    className={`dynamic-admin__section-entry ${active ? "is-selected" : ""}`}
+                    key={getId(section)}
+                  >
+                    <button
+                      type="button"
+                      className="dynamic-admin__section-select"
+                      onClick={() => setSelectedSectionId(getId(section))}
+                    >
+                      <span className="dynamic-admin__section-name">{section.title}</span>
+                      <span className="dynamic-admin__section-meta">
+                        {section.isVisible && section.isActive ? "Public" : "Private"} · {safeArray(section.fields).length} fields
+                      </span>
+                    </button>
+                    <div className="dynamic-admin__section-order">
+                      <button type="button" disabled={index === 0} onClick={() => moveSection(index, -1)} aria-label="Move section up">↑</button>
+                      <button type="button" disabled={index === sections.length - 1} onClick={() => moveSection(index, 1)} aria-label="Move section down">↓</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </aside>
+
+        <section className="dynamic-admin__workspace">
+          {!selectedSection ? (
+            <div className="dynamic-admin__welcome">
+              <div className="dynamic-admin__welcome-icon">▦</div>
+              <h2>Build your portfolio sections</h2>
+              <p>Create a section such as Achievements, Courses, Awards, Publications or any future content category.</p>
+              <button type="button" className="dynamic-admin__primary" onClick={openCreateSection}>
+                Create your first section
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="dynamic-admin__section-header">
+                <div className="dynamic-admin__section-heading">
+                  <span className="dynamic-admin__eyebrow">Selected section</span>
+                  <h2>{selectedSection.title}</h2>
+                  {selectedSection.subtitle ? <p>{selectedSection.subtitle}</p> : null}
+                  <span className="dynamic-admin__slug">/{selectedSection.slug}</span>
+                </div>
+                <div className="dynamic-admin__section-actions">
+                  <button type="button" className="dynamic-admin__secondary" onClick={() => openEditSection(selectedSection)}>Edit section</button>
+                  <button type="button" className="dynamic-admin__secondary" onClick={() => toggleSectionStatus(selectedSection, "isVisible")}>
+                    {selectedSection.isVisible ? "Hide from public" : "Make public"}
+                  </button>
+                  <button type="button" className="dynamic-admin__danger" onClick={() => deleteSection(selectedSection)}>Delete</button>
+                </div>
+              </div>
+
+              <div className="dynamic-admin__status-strip">
+                <span className={selectedSection.isActive ? "is-on" : "is-off"}>
+                  {selectedSection.isActive ? "Active" : "Inactive"}
+                </span>
+                <span className={selectedSection.isVisible ? "is-on" : "is-off"}>
+                  {selectedSection.isVisible ? "Public visibility on" : "Public visibility off"}
+                </span>
+                <span>{activeFields.length} active fields</span>
+                <button type="button" onClick={() => toggleSectionStatus(selectedSection, "isActive")}>
+                  {selectedSection.isActive ? "Deactivate section" : "Activate section"}
+                </button>
+              </div>
+
+              <div className="dynamic-admin__items-heading">
+                <div>
+                  <h3>Section items</h3>
+                  <p>Add cards or entries inside this section.</p>
+                </div>
+                <div className="dynamic-admin__items-tools">
+                  <input
+                    type="search"
+                    value={itemSearch}
+                    onChange={(event) => setItemSearch(event.target.value)}
+                    placeholder="Search items..."
+                    aria-label="Search section items"
+                  />
+                  <button type="button" className="dynamic-admin__primary" onClick={openCreateItem} disabled={!selectedSection.isActive}>
+                    + Add item
+                  </button>
+                </div>
+              </div>
+
+              {loadingItems ? (
+                <div className="dynamic-admin__loading">Loading items...</div>
+              ) : filteredItems.length === 0 ? (
+                <div className="dynamic-admin__empty-items">
+                  <h4>No items in this section yet</h4>
+                  <p>Use the configured fields to add your first entry.</p>
+                  <button type="button" className="dynamic-admin__secondary" onClick={openCreateItem} disabled={!selectedSection.isActive}>
+                    Add first item
+                  </button>
+                </div>
+              ) : (
+                <div className="dynamic-admin__item-grid">
+                  {filteredItems.map((item, index) => (
+                    <article className="dynamic-admin__item-card" key={getId(item)}>
+                      <div className="dynamic-admin__item-card-top">
+                        <span className={item.isVisible && item.isActive ? "is-on" : "is-off"}>
+                          {item.isVisible && item.isActive ? "Public" : "Hidden"}
+                        </span>
+                        <div className="dynamic-admin__item-order">
+                          <button type="button" disabled={index === 0} onClick={() => moveItem(index, -1)} aria-label="Move item up">↑</button>
+                          <button type="button" disabled={index === filteredItems.length - 1 || Boolean(itemSearch)} onClick={() => moveItem(index, 1)} aria-label="Move item down">↓</button>
+                        </div>
+                      </div>
+                      <h4>{item.title || item.subtitle || "Untitled item"}</h4>
+                      {item.subtitle ? <p className="dynamic-admin__item-subtitle">{item.subtitle}</p> : null}
+                      {item.description ? <p className="dynamic-admin__item-description">{item.description}</p> :null}
+                      <div className="dynamic-admin__item-values">
+                        {activeFields.slice(0, 4).map((field) => {
+                          const value = getFieldValue(item, field);
+                          if (value === "" || value === null || value === undefined || Array.isArray(value) && value.length === 0) return null;
+                          const display = typeof value === "object"
+                            ? value.label || value.secureUrl || value.url || (Array.isArray(value) ? `${value.length} entries` : "Configured")
+                            : String(value);
+                          return (
+                            <div key={field.key}>
+                              <span>{field.label}</span>
+                              <strong>{display}</strong>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {item.timeline?.enabled ? (
+                        <DynamicTimeline timeline={item.timeline} compact showDescription={false} />
+                      ) : null}
+                      <div className="dynamic-admin__item-actions">
+                        <button type="button" onClick={() => openEditItem(item)}>Edit</button>
+                        <button type="button" onClick={() => toggleItemStatus(item, "isVisible")}>
+                          {item.isVisible ? "Hide" : "Show"}
+                        </button>
+                        <button type="button" className="is-danger" onClick={() => deleteItem(item)}>Delete</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+
+      {sectionModalOpen ? (
+        <div className="dynamic-admin__modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !saving) setSectionModalOpen(false);
+        }}>
+          <section className="dynamic-admin__modal" role="dialog" aria-modal="true" aria-labelledby="dynamic-section-modal-title">
+            <form onSubmit={saveSection}>
+              <div className="dynamic-admin__modal-header">
+                <div>
+                  <span className="dynamic-admin__eyebrow">Section configuration</span>
+                  <h2 id="dynamic-section-modal-title">{editingSectionId ? "Edit section" :"Create section"}</h2>
+                </div>
+                <button type="button" onClick={() => setSectionModalOpen(false)} disabled={saving} aria-label="Close">×</button>
+              </div>
+
+              <div className="dynamic-admin__form-grid">
+                <label>
+                  Section title *
+                  <input
+                    value={sectionDraft.title}
+                    onChange={(event) => setSectionDraft((current) => ({
+                      ...current,
+                      title: event.target.value,
+                      slug: current.slug ? current.slug : slugify(event.target.value),
+                    }))}
+                    maxLength={100}
+                    required
+                    placeholder="e.g. Achievements"
+                  />
+                </label>
+                <label>
+                  URL slug
+                  <input
+                    value={sectionDraft.slug}
+                    onChange={(event) => setSectionDraft((current) => ({ ...current, slug: slugify(event.target.value) }))}
+                    maxLength={120}
+                    placeholder="achievements"
+                  />
+                </label>
+                <label>
+                  Subtitle
+                  <input
+                    value={sectionDraft.subtitle}
+                    onChange={(event) => setSectionDraft((current) => ({ ...current, subtitle: event.target.value }))}
+                    maxLength={180}
+                    placeholder="A short supporting line"
+                  />
+                </label>
+                <label>
+                  Display order
+                  <input
+                    type="number"
+                    min="0"
+                    value={sectionDraft.displayOrder}
+                    onChange={(event) => setSectionDraft((current) => ({ ...current, displayOrder: Number(event.target.value) }))}
+                  />
+                </label>
+                <label className="full">
+                  Description
+                  <textarea
+                    rows={3}
+                    value={sectionDraft.description}
+                    onChange={(event) => setSectionDraft((current) => ({ ...current, description: event.target.value }))}
+                    maxLength={1000}
+                    placeholder="Describe what this section contains."
+                  />
+                </label>
+              </div>
+
+              <div className="dynamic-admin__switches">
+                <label><input type="checkbox" checked={Boolean(sectionDraft.isActive)} onChange={(event) => setSectionDraft((current) => ({ ...current, isActive: event.target.checked }))} /> Active</label>
+                <label><input type="checkbox" checked={Boolean(sectionDraft.isVisible)} onChange={(event) => setSectionDraft((current) => ({ ...current, isVisible: event.target.checked }))} /> Publicly visible</label>
+                <label><input type="checkbox" checked={Boolean(sectionDraft.isFeatured)} onChange={(event) => setSectionDraft((current) => ({ ...current, isFeatured: event.target.checked }))} /> Featured</label>
+              </div>
+
+              <DynamicFieldEditor
+                fields={sectionDraft.fields}
+                onChange={(fields) => setSectionDraft((current) => ({ ...current, fields }))}
+                disabled={saving}
+              />
+
+              <div className="dynamic-admin__public-note">
+                <strong>Public display safety</strong>
+                <p>Only active and visible sections/items are returned by the public API. Public page placement will be configured in the Public frontend renderer later; this Admin form does not insert content over existing portfolio sections.</p>
+              </div>
+
+              <div className="dynamic-admin__modal-actions">
+                <button type="button" className="dynamic-admin__secondary" onClick={() => setSectionModalOpen(false)} disabled={saving}>Cancel</button>
+                <button type="submit" className="dynamic-admin__primary" disabled={saving}>{saving ? "Saving..." : editingSectionId ? "Save section" : "Create section"}</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      ) : null}
+
+      {itemModalOpen && selectedSection ? (
+        <div className="dynamic-admin__modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !saving) setItemModalOpen(false);
+        }}>
+          <section className="dynamic-admin__modal dynamic-admin__modal--wide" role="dialog" aria-modal="true" aria-labelledby="dynamic-item-modal-title">
+            <form onSubmit={saveItem}>
+              <div className="dynamic-admin__modal-header">
+                <div>
+                  <span className="dynamic-admin__eyebrow">{selectedSection.title}</span>
+                  <h2 id="dynamic-item-modal-title">{editingItemId ? "Edit item" :"Add item"}</h2>
+                </div>
+                <button type="button" onClick={() => setItemModalOpen(false)} disabled={saving} aria-label="Close">×</button>
+              </div>
+
+              <div className="dynamic-admin__form-grid">
+                <label>
+                  Item title
+                  <input
+                    value={itemDraft.title}
+                    onChange={(event) => setItemDraft((current) => ({ ...current, title: event.target.value }))}
+                    maxLength={160}
+                    placeholder="Main item title"
+                  />
+                </label>
+                <label>
+                  Subtitle
+                  <input
+                    value={itemDraft.subtitle}
+                    onChange={(event) => setItemDraft((current) => ({ ...current, subtitle: event.target.value }))}
+                    maxLength={200}
+                    placeholder="Optional subtitle"
+                  />
+                </label>
+                <label className="full">
+                  Description
+                  <textarea
+                    rows={3}
+                    value={itemDraft.description}
+                    onChange={(event) => setItemDraft((current) => ({ ...current, description: event.target.value }))}
+                    maxLength={5000}
+                    placeholder="Optional item description"
+                  />
+                </label>
+              </div>
+
+              {activeFields.length > 0 ? (
+                <div className="dynamic-admin__item-fields">
+                  <div className="dynamic-admin__subheading">
+                    <h3>Configured fields</h3>
+                    <p>Fields are generated from this section's configuration.</p>
+                  </div>
+                  <div className="dynamic-admin__form-grid">
+                    {activeFields.filter((field) => field.isVisible !== false).map((field) => (
+                      <label className="dynamic-admin__generated-field" key={field.key}>
+                        <span>{field.label}{field.isRequired ? " *" : ""}</span>
+                        {renderFieldInput(field)}
+                        {field.helpText ? <small>{field.helpText}</small> : null}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="dynamic-admin__empty-fields">
+                  Is section mein abhi custom fields nahi hain. Section edit karke fields add karein.</div>
+              )}
+
+              <div className="dynamic-admin__timeline-editor">
+                <div className="dynamic-admin__subheading">
+                  <h3>Item timeline (optional)</h3>
+                  <p>Independent timeline for this Dynamic Section item.</p>
+                </div>
+                <label className="dynamic-admin__switch">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(itemDraft.timeline?.enabled)}
+                    onChange={(event) => setItemDraft((current) => ({
+                      ...current,
+                      timeline: { ...EMPTY_TIMELINE, ...(current.timeline || {}), enabled: event.target.checked },
+                    }))}
+                  />
+                  Enable timeline
+                </label>
+
+                {itemDraft.timeline?.enabled ? (
+                  <>
+                    <div className="dynamic-admin__form-grid">
+                      <label>
+                        Start date *
+                        <input
+                          type="date"
+                          value={itemDraft.timeline.startDate || ""}
+                          onChange={(event) => setItemDraft((current) => ({
+                            ...current,
+                            timeline: { ...current.timeline, startDate: event.target.value },
+                          }))}
+                          required
+                        />
+                      </label>
+                      <label>
+                        End date
+                        <input
+                          type="date"
+                          value={itemDraft.timeline.endDate || ""}
+                          disabled={Boolean(itemDraft.timeline.isOngoing)}
+                          onChange={(event) => setItemDraft((current) => ({
+                            ...current,
+                            timeline: { ...current.timeline, endDate: event.target.value },
+                          }))}
+                        />
+                      </label>
+                      <label>
+                        Start label
+                        <input
+                          value={itemDraft.timeline.startLabel || ""}
+                          onChange={(event) => setItemDraft((current) => ({
+                            ...current,
+                            timeline: { ...current.timeline, startLabel: event.target.value },
+                          }))}
+                          maxLength={40}
+                        />
+                      </label>
+                      <label>
+                        End label
+                        <input
+                          value={itemDraft.timeline.endLabel || ""}
+                          onChange={(event) => setItemDraft((current) => ({
+                            ...current,
+                            timeline: { ...current.timeline, endLabel: event.target.value },
+                          }))}
+                          maxLength={40}
+                          disabled={Boolean(itemDraft.timeline.isOngoing)}
+                        />
+                      </label>
+                      <label className="full">
+                        Timeline description
+                        <textarea
+                          rows={2}
+                          value={itemDraft.timeline.description || ""}
+                          onChange={(event) => setItemDraft((current) => ({
+                            ...current,
+                            timeline: { ...current.timeline, description: event.target.value },
+                          }))}
+                          maxLength={500}
+                        />
+                      </label>
+                    </div>
+                    <label className="dynamic-admin__switch">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(itemDraft.timeline.isOngoing)}
+                        onChange={(event) => setItemDraft((current) => ({
+                          ...current,
+                          timeline: {
+                            ...current.timeline,
+                            isOngoing: event.target.checked,
+                            endDate: event.target.checked ? "" : current.timeline.endDate,
+                          },
+                        }))}
+                      />
+                      This is ongoing (Present)
+                    </label>
+                    {itemDraft.timeline.startDate ? (
+                      <DynamicTimeline
+                        timeline={itemDraft.timeline}
+                        compact
+                        showDuration
+                        showDescription
+                      />
+                    ) : null}
+                  </>
+                ) : null}
+              </div>
+
+              <div className="dynamic-admin__switches">
+                <label><input type="checkbox" checked={Boolean(itemDraft.isActive)} onChange={(event) => setItemDraft((current) => ({ ...current, isActive: event.target.checked }))} /> Active</label>
+                <label><input type="checkbox" checked={Boolean(itemDraft.isVisible)} onChange={(event) => setItemDraft((current) => ({ ...current, isVisible: event.target.checked }))} /> Publicly visible</label>
+                <label><input type="checkbox" checked={Boolean(itemDraft.isFeatured)} onChange={(event) => setItemDraft((current) => ({ ...current,isFeatured: event.target.checked }))} /> Featured</label>
+              </div>
+
+              <div className="dynamic-admin__modal-actions">
+                <button type="button" className="dynamic-admin__secondary" onClick={() => setItemModalOpen(false)} disabled={saving}>Cancel</button>
+                <button type="submit" className="dynamic-admin__primary" disabled={saving}>{saving ? "Saving..." : editingItemId ? "Save item" : "Create item"}</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      ) : null}
+    </main>
+  );
+};
+
+const MEDIA_FIELD_TYPES = new Set(["single-image", "multiple-images"]);
+
+export default DynamicSectionsAdmin;

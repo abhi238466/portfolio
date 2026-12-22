@@ -17,6 +17,7 @@ import {
   Activity,
   Database,
   Globe2,
+  Blocks,
 } from "lucide-react";
 
 import "./AdminDashboard.css";
@@ -102,6 +103,16 @@ const dashboardSections = [
     status: "Ready",
     route: "/admin/certifications",
     available: true,
+  },
+  {
+    id: "dynamic-sections",
+    title: "Dynamic Sections",
+    description:
+      "Create and manage custom portfolio sections, items, fields, links and media.",
+    icon: Blocks,
+    status: "Coming next",
+    route: "/admin/dynamic-sections",
+    available: false,
   },
 ];
 

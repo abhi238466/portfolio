@@ -1,0 +1,584 @@
+/*
+|--------------------------------------------------------------------------
+| Dynamic Sections - Dynamic Field Editor Styles
+|--------------------------------------------------------------------------
+| All selectors are scoped to .dynamic-field-editor to avoid changing
+| existing Admin dashboard, Experience or other section styles.
+|--------------------------------------------------------------------------
+*/
+
+.dynamic-field-editor {
+  --dfe-text: var(--text-primary, #172033);
+  --dfe-muted: var(--text-secondary, #64748b);
+  --dfe-border: var(--border-color, #e2e8f0);
+  --dfe-surface: var(--card-bg, #ffffff);
+  --dfe-soft: var(--surface-secondary, #f8fafc);
+  --dfe-primary: var(--primary-color, #2563eb);
+  --dfe-danger: #dc2626;
+
+  width: 100%;
+  min-width: 0;
+  color: var(--dfe-text);
+  font-family: inherit;
+}
+
+.dynamic-field-editor,
+.dynamic-field-editor * {
+  box-sizing: border-box;
+}
+
+.dynamic-field-editor button,
+.dynamic-field-editor input,
+.dynamic-field-editor select,
+.dynamic-field-editor textarea {
+  font: inherit;
+}
+
+.dynamic-field-editor button {
+  cursor: pointer;
+}
+
+.dynamic-field-editor button:disabled,
+.dynamic-field-editor input:disabled,
+.dynamic-field-editor select:disabled,
+.dynamic-field-editor textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.dynamic-field-editor__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.dynamic-field-editor__title {
+  margin: 0;
+  color: var(--dfe-text);
+  font-size: 1.05rem;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.dynamic-field-editor__subtitle {
+  max-width: 65ch;
+  margin: 0.35rem 0 0;
+  color: var(--dfe-muted);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.dynamic-field-editor__primary-button,
+.dynamic-field-editor__secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.6rem 0.95rem;
+  border: 1px solid transparent;
+  border-radius: 0.65rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: background-color 160ms ease, border-color 160ms ease,
+    transform 160ms ease;
+}
+
+.dynamic-field-editor__primary-button {
+  background: var(--dfe-primary);
+  color: #ffffff;
+}
+
+.dynamic-field-editor__primary-button:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.dynamic-field-editor__primary-button span {
+  font-size: 1.1rem;
+  line-height: 0.8;
+}
+
+.dynamic-field-editor__secondary-button {
+  border-color: var(--dfe-border);
+  background: var(--dfe-surface);
+  color: var(--dfe-text);
+}
+
+.dynamic-field-editor__secondary-button:hover:not(:disabled) {
+  background: var(--dfe-soft);
+}
+
+.dynamic-field-editor__summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  color: var(--dfe-muted);
+  font-size: 0.77rem;
+  font-weight: 650;
+}
+
+.dynamic-field-editor__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem 1rem;
+  border: 1px dashed var(--dfe-border);
+  border-radius: 0.85rem;
+  background: var(--dfe-soft);
+  text-align: center;
+}
+
+.dynamic-field-editor__empty-icon {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  margin-bottom: 0.65rem;
+  border-radius: 50%;
+  background: var(--dfe-surface);
+  color: var(--dfe-primary);
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+
+.dynamic-field-editor__empty h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.dynamic-field-editor__empty p {
+  margin: 0.4rem 0 0.9rem;
+  color: var(--dfe-muted);
+  font-size: 0.83rem;
+}
+
+.dynamic-field-editor__list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.dynamic-field-editor__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--dfe-border);
+  border-radius: 0.75rem;
+  background: var(--dfe-surface);
+}
+
+.dynamic-field-editor__item.is-inactive {
+  opacity: 0.68;
+}
+
+.dynamic-field-editor__item.is-hidden {
+  border-style: dashed;
+}
+
+.dynamic-field-editor__item-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.dynamic-field-editor__drag-handle {
+  flex: 0 0 auto;
+  padding-top: 0.1rem;
+  color: var(--dfe-muted);
+  font-size: 1rem;
+  letter-spacing: -0.15em;
+  user-select: none;
+}
+
+.dynamic-field-editor__item-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
+.dynamic-field-editor__item-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.dynamic-field-editor__item-title-row strong {
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-field-editor__tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: var(--dfe-soft);
+  color: var(--dfe-muted);
+  font-size: 0.66rem;
+  font-weight: 750;
+}
+
+.dynamic-field-editor__tag.required {
+  background: rgba(37, 99, 235, 0.09);
+  color: #1d4ed8;
+}
+
+.dynamic-field-editor__tag.inactive {
+  background: rgba(220, 38, 38, 0.08);
+  color: #b91c1c;
+}
+
+.dynamic-field-editor__tag.hidden {
+  background: rgba(217, 119, 6, 0.1);
+  color: #a16207;
+}
+
+.dynamic-field-editor__item-meta,
+.dynamic-field-editor__item-help {
+  color: var(--dfe-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-field-editor__item-meta code,
+.dynamic-field-editor__option-list code {
+  color: var(--dfe-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+}
+
+.dynamic-field-editor__item-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  flex: 0 0 auto;
+}
+
+.dynamic-field-editor__icon-button,
+.dynamic-field-editor__text-button,
+.dynamic-field-editor__danger-button,
+.dynamic-field-editor__close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--dfe-border);
+  border-radius: 0.5rem;
+  background: var(--dfe-surface);
+  color: var(--dfe-text);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.dynamic-field-editor__icon-button:hover:not(:disabled),
+.dynamic-field-editor__text-button:hover:not(:disabled) {
+  background: var(--dfe-soft);
+}
+
+.dynamic-field-editor__text-button {
+  padding-inline: 0.65rem;
+  color: var(--dfe-primary);
+}
+
+.dynamic-field-editor__danger-button {
+  padding-inline: 0.65rem;
+  border-color: rgba(220, 38, 38, 0.2);
+  color: var(--dfe-danger);
+}
+
+.dynamic-field-editor__danger-button:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.06);
+}
+
+.dynamic-field-editor__form-wrap {
+  margin-top: 1rem;
+}
+
+.dynamic-field-editor__form {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--dfe-border);
+  border-radius: 0.85rem;
+  background: var(--dfe-soft);
+}
+
+.dynamic-field-editor__form-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dynamic-field-editor__form-header h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.dynamic-field-editor__form-header p {
+  margin: 0.25rem 0 0;
+  color: var(--dfe-muted);
+  font-size: 0.78rem;
+}
+
+.dynamic-field-editor__close-button {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+.dynamic-field-editor__form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.dynamic-field-editor__control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  min-width: 0;
+}
+
+.dynamic-field-editor__control--full {
+  grid-column: 1 / -1;
+}
+
+.dynamic-field-editor__control > span {
+  color: var(--dfe-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.dynamic-field-editor__control > span b {
+  color: var(--dfe-danger);
+}
+
+.dynamic-field-editor__control input,
+.dynamic-field-editor__control select,
+.dynamic-field-editor__control textarea,
+.dynamic-field-editor__option-add input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.55rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--dfe-border);
+  border-radius: 0.55rem;
+  outline: none;
+  background: var(--dfe-surface);
+  color: var(--dfe-text);
+  font-size: 0.83rem;
+}
+
+.dynamic-field-editor__control textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.dynamic-field-editor__control input:focus,
+.dynamic-field-editor__control select:focus,
+.dynamic-field-editor__control textarea:focus,
+.dynamic-field-editor__option-add input:focus {
+  border-color: var(--dfe-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.dynamic-field-editor__control small {
+  color: var(--dfe-muted);
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+
+.dynamic-field-editor__options {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.85rem;
+  border: 1px solid var(--dfe-border);
+  border-radius: 0.7rem;
+  background: var(--dfe-surface);
+}
+
+.dynamic-field-editor__options-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.dynamic-field-editor__options-heading span {
+  color: var(--dfe-muted);
+  font-size: 0.72rem;
+}
+
+.dynamic-field-editor__option-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+
+.dynamic-field-editor__option-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dynamic-field-editor__option-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.5rem;
+  background: var(--dfe-soft);
+}
+
+.dynamic-field-editor__option-list li > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-field-editor__option-list button {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: var(--dfe-danger);
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+
+.dynamic-field-editor__hint {
+  margin: 0;
+  color: var(--dfe-muted);
+  font-size: 0.76rem;
+}
+
+.dynamic-field-editor__toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem 1.2rem;
+}
+
+.dynamic-field-editor__toggles label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--dfe-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.dynamic-field-editor__toggles input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--dfe-primary);
+}
+
+.dynamic-field-editor__form-error {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(220, 38, 38, 0.18);
+  border-radius: 0.55rem;
+  background: rgba(220, 38, 38, 0.06);
+  color: #b91c1c;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.dynamic-field-editor__form-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding-top: 0.25rem;
+}
+
+.dynamic-field-editor button:focus-visible {
+  outline: 2px solid var(--dfe-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .dynamic-field-editor__item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .dynamic-field-editor__item-actions {
+    justify-content: flex-start;
+    width: 100%;
+    padding-left: 1.5rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .dynamic-field-editor__header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dynamic-field-editor__header > button {
+    width: 100%;
+  }
+
+  .dynamic-field-editor__form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dynamic-field-editor__control--full {
+    grid-column: auto;
+  }
+
+  .dynamic-field-editor__option-add {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dynamic-field-editor__option-add button {
+    width: 100%;
+  }
+
+  .dynamic-field-editor__form {
+    padding: 0.8rem;
+  }
+
+  .dynamic-field-editor__item-actions {
+    padding-left: 0;
+  }
+
+  .dynamic-field-editor__form-actions > button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dynamic-field-editor *,
+  .dynamic-field-editor *::before,
+  .dynamic-field-editor *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

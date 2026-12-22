@@ -1,0 +1,1002 @@
+/*
+|--------------------------------------------------------------------------
+| Dynamic Sections - Admin Workspace Styles
+|--------------------------------------------------------------------------
+| Every selector is scoped to .dynamic-admin to prevent collisions with
+| existing Admin, Experience, Projects and public portfolio styling.
+|--------------------------------------------------------------------------
+*/
+
+.dynamic-admin {
+  --da-text: var(--text-primary, #172033);
+  --da-muted: var(--text-secondary, #64748b);
+  --da-border: var(--border-color, #e2e8f0);
+  --da-surface: var(--card-bg, #ffffff);
+  --da-soft: var(--surface-secondary, #f8fafc);
+  --da-primary: var(--primary-color, #2563eb);
+  --da-danger: #dc2626;
+  width: 100%;
+  min-width: 0;
+  color: var(--da-text);
+  font-family: inherit;
+}
+
+.dynamic-admin,
+.dynamic-admin * {
+  box-sizing: border-box;
+}
+
+.dynamic-admin button,
+.dynamic-admin input,
+.dynamic-admin select,
+.dynamic-admin textarea {
+  font: inherit;
+}
+
+.dynamic-admin button {
+  cursor: pointer;
+}
+
+.dynamic-admin button:disabled,
+.dynamic-admin input:disabled,
+.dynamic-admin select:disabled,
+.dynamic-admin textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.dynamic-admin__page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin-bottom: 1.4rem;
+}
+
+.dynamic-admin__page-header h1 {
+  margin: 0.25rem 0 0;
+  color: var(--da-text);
+  font-size: clamp(1.55rem, 3vw, 2rem);
+  line-height: 1.2;
+}
+
+.dynamic-admin__page-header p {
+  max-width: 68ch;
+  margin: 0.5rem 0 0;
+  color: var(--da-muted);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.dynamic-admin__eyebrow {
+  display: inline-block;
+  color: var(--da-primary);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.dynamic-admin__primary,
+.dynamic-admin__secondary,
+.dynamic-admin__danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.45rem;
+  padding: 0.58rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: 0.62rem;
+  font-size: 0.82rem;
+  font-weight: 750;
+  line-height: 1.2;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.dynamic-admin__primary {
+  background: var(--da-primary);
+  color: #fff;
+}
+
+.dynamic-admin__primary:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+.dynamic-admin__secondary {
+  border-color: var(--da-border);
+  background: var(--da-surface);
+  color: var(--da-text);
+}
+
+.dynamic-admin__secondary:hover:not(:disabled) {
+  background: var(--da-soft);
+}
+
+.dynamic-admin__danger {
+  border-color: rgba(220, 38, 38, 0.22);
+  background: var(--da-surface);
+  color: var(--da-danger);
+}
+
+.dynamic-admin__danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.06);
+}
+
+.dynamic-admin__alert {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--da-border);
+  border-radius: 0.65rem;
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
+.dynamic-admin__alert button {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.15rem;
+}
+
+.dynamic-admin__alert--error {
+  border-color: rgba(220, 38, 38, 0.2);
+  background: rgba(220, 38, 38, 0.055);
+  color: #b91c1c;
+}
+
+.dynamic-admin__alert--success {
+  border-color: rgba(22, 163, 74, 0.2);
+  background: rgba(22, 163, 74, 0.06);
+  color: #15803d;
+}
+
+.dynamic-admin__layout {
+  display: grid;
+  grid-template-columns: minmax(230px, 285px) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.1rem;
+}
+
+.dynamic-admin__sidebar,
+.dynamic-admin__workspace {
+  min-width: 0;
+  border: 1px solid var(--da-border);
+  border-radius: 0.9rem;
+  background: var(--da-surface);
+}
+
+.dynamic-admin__sidebar {
+  position: sticky;
+  top: 1rem;
+  overflow: hidden;
+}
+
+.dynamic-admin__sidebar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.9rem;
+  border-bottom: 1px solid var(--da-border);
+}
+
+.dynamic-admin__sidebar-heading h2 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.dynamic-admin__sidebar-heading span {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--da-muted);
+  font-size: 0.72rem;
+}
+
+.dynamic-admin__sidebar-heading button,
+.dynamic-admin__section-order button,
+.dynamic-admin__item-order button {
+  display: inline-grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  place-items: center;
+  border: 1px solid var(--da-border);
+  border-radius: 0.45rem;
+  background: var(--da-surface);
+  color: var(--da-text);
+}
+
+.dynamic-admin__section-list {
+  display: grid;
+  max-height: min(65vh, 650px);
+  overflow: auto;
+}
+
+.dynamic-admin__section-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.45rem 0.55rem 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--da-border);
+}
+
+.dynamic-admin__section-entry:last-child {
+  border-bottom: 0;
+}
+
+.dynamic-admin__section-entry.is-selected {
+  background: color-mix(in srgb, var(--da-primary) 7%, var(--da-surface));
+  box-shadow: inset 3px 0 var(--da-primary);
+}
+
+.dynamic-admin__section-select {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.35rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.dynamic-admin__section-name {
+  overflow: hidden;
+  color: var(--da-text);
+  font-size: 0.82rem;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dynamic-admin__section-meta {
+  color: var(--da-muted);
+  font-size: 0.68rem;
+}
+
+.dynamic-admin__section-order {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.dynamic-admin__section-order button,
+.dynamic-admin__item-order button {
+  width: 1.65rem;
+  height: 1.65rem;
+  font-size: 0.75rem;
+}
+
+.dynamic-admin__sidebar-empty {
+  padding: 1rem;
+  color: var(--da-muted);
+  font-size: 0.8rem;
+}
+
+.dynamic-admin__sidebar-empty button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--da-primary);
+  font-weight: 750;
+}
+
+.dynamic-admin__workspace {
+  padding: clamp(0.85rem, 2vw, 1.25rem);
+}
+
+.dynamic-admin__section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--da-border);
+}
+
+.dynamic-admin__section-heading {
+  min-width: 0;
+}
+
+.dynamic-admin__section-heading h2 {
+  margin: 0.25rem 0 0;
+  font-size: clamp(1.15rem, 2.5vw, 1.55rem);
+  overflow-wrap: anywhere;
+}
+
+.dynamic-admin__section-heading p {
+  margin: 0.35rem 0 0;
+  color: var(--da-muted);
+  font-size: 0.82rem;
+}
+
+.dynamic-admin__slug {
+  display: inline-block;
+  margin-top: 0.45rem;
+  color: var(--da-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-admin__section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.dynamic-admin__status-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.9rem;
+  padding: 0.75rem 0;
+  color: var(--da-muted);
+  font-size: 0.73rem;
+}
+
+.dynamic-admin__status-strip > span,
+.dynamic-admin__item-card-top > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 700;
+}
+
+.dynamic-admin .is-on {
+  color: #15803d;
+}
+
+.dynamic-admin .is-off {
+  color: #b45309;
+}
+
+.dynamic-admin__status-strip button {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--da-primary);
+  font-size: 0.73rem;
+  font-weight: 750;
+}
+
+.dynamic-admin__items-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.9rem;
+  margin: 0.7rem 0 0.85rem;
+}
+
+.dynamic-admin__items-heading h3,
+.dynamic-admin__subheading h3 {
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+.dynamic-admin__items-heading p,
+.dynamic-admin__subheading p {
+  margin: 0.25rem 0 0;
+  color: var(--da-muted);
+  font-size: 0.75rem;
+}
+
+.dynamic-admin__items-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dynamic-admin__items-tools input {
+  width: min(230px, 30vw);
+  min-height: 2.4rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--da-border);
+  border-radius: 0.55rem;
+  background: var(--da-surface);
+  color: var(--da-text);
+  font-size: 0.78rem;
+}
+
+.dynamic-admin__item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 0.8rem;
+}
+
+.dynamic-admin__item-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--da-border);
+  border-radius: 0.75rem;
+  background: var(--da-surface);
+}
+
+.dynamic-admin__item-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+  font-size: 0.68rem;
+}
+
+.dynamic-admin__item-order {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.dynamic-admin__item-card h4 {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-admin__item-subtitle,
+.dynamic-admin__item-description {
+  margin: 0.35rem 0 0;
+  color: var(--da-muted);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-admin__item-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.dynamic-admin__item-values {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+
+.dynamic-admin__item-values > div {
+  display: grid;
+  gap: 0.12rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--da-border);
+}
+
+.dynamic-admin__item-values span {
+  color: var(--da-muted);
+  font-size: 0.66rem;
+}
+
+.dynamic-admin__item-values strong {
+  color: var(--da-text);
+  font-size: 0.75rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-admin__item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: auto;
+  padding-top: 0.8rem;
+}
+
+.dynamic-admin__item-actions button {
+  padding: 0.38rem 0.58rem;
+  border: 1px solid var(--da-border);
+  border-radius: 0.45rem;
+  background: var(--da-surface);
+  color: var(--da-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.dynamic-admin__item-actions button.is-danger {
+  color: var(--da-danger);
+}
+
+.dynamic-admin__empty-items,
+.dynamic-admin__welcome,
+.dynamic-admin__loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 190px;
+  padding: 1.5rem;
+  color: var(--da-muted);
+  text-align: center;
+}
+
+.dynamic-admin__empty-items h4,
+.dynamic-admin__welcome h2 {
+  margin: 0;
+  color: var(--da-text);
+}
+
+.dynamic-admin__empty-items p,
+.dynamic-admin__welcome p {
+  max-width: 52ch;
+  margin: 0.45rem 0 0.9rem;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.dynamic-admin__welcome-icon {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  margin-bottom: 0.8rem;
+  border-radius: 0.8rem;
+  background: var(--da-soft);
+  color: var(--da-primary);
+  font-size: 1.5rem;
+}
+
+.dynamic-admin__modal-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  padding: clamp(0.5rem, 3vh, 2rem);
+  background: rgba(15, 23, 42, 0.62);
+  overscroll-behavior: contain;
+}
+
+.dynamic-admin__modal {
+  width: min(100%, 900px);
+  max-height: calc(100vh - 2 * clamp(0.5rem, 3vh, 2rem));
+  overflow: auto;
+  border: 1px solid var(--da-border);
+  border-radius: 0.95rem;
+  background: var(--da-surface);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.22);
+}
+
+.dynamic-admin__modal--wide {
+  width: min(100%, 1040px);
+}
+
+.dynamic-admin__modal > form {
+  display: grid;
+  gap: 1.1rem;
+  padding: clamp(0.9rem, 2.5vw, 1.4rem);
+}
+
+.dynamic-admin__modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--da-border);
+}
+
+.dynamic-admin__modal-header h2 {
+  margin: 0.25rem 0 0;
+  font-size: 1.2rem;
+}
+
+.dynamic-admin__modal-header > button {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 1px solid var(--da-border);
+  border-radius: 0.5rem;
+  background: var(--da-surface);
+  color: var(--da-text);
+  font-size: 1.25rem;
+}
+
+.dynamic-admin__form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.dynamic-admin__form-grid > label,
+.dynamic-admin__generated-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  color: var(--da-text);
+  font-size: 0.77rem;
+  font-weight: 700;
+}
+
+.dynamic-admin__form-grid > label.full {
+  grid-column: 1 / -1;
+}
+
+.dynamic-admin__form-grid input,
+.dynamic-admin__form-grid textarea,
+.dynamic-admin__generated-field > input,
+.dynamic-admin__generated-field > select,
+.dynamic-admin__generated-field > textarea,
+.dynamic-admin__generated-field > label:not(.dynamic-admin__checkbox-control) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.55rem;
+  padding: 0.62rem 0.72rem;
+  border: 1px solid var(--da-border);
+  border-radius: 0.55rem;
+  outline: none;
+  background: var(--da-surface);
+  color: var(--da-text);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.dynamic-admin__form-grid textarea,
+.dynamic-admin__generated-field > textarea {
+  resize: vertical;
+}
+
+.dynamic-admin__form-grid input:focus,
+.dynamic-admin__form-grid textarea:focus,
+.dynamic-admin__generated-field input:focus,
+.dynamic-admin__generated-field select:focus,
+.dynamic-admin__generated-field textarea:focus {
+  border-color: var(--da-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.dynamic-admin__switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem 1.2rem;
+}
+
+.dynamic-admin__switches label,
+.dynamic-admin__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--da-text);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.dynamic-admin__switches input,
+.dynamic-admin__switch input,
+.dynamic-admin__checkbox-control input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--da-primary);
+}
+
+.dynamic-admin__public-note {
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--da-border);
+  border-radius: 0.65rem;
+  background: var(--da-soft);
+}
+
+.dynamic-admin__public-note strong {
+  font-size: 0.78rem;
+}
+
+.dynamic-admin__public-note p {
+  margin: 0.3rem 0 0;
+  color: var(--da-muted);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+.dynamic-admin__modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--da-border);
+}
+
+.dynamic-admin__item-fields,
+.dynamic-admin__timeline-editor {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0.95rem;
+  border: 1px solid var(--da-border);
+  border-radius: 0.75rem;
+}
+
+.dynamic-admin__subheading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.dynamic-admin__generated-field > span {
+  font-size: 0.76rem;
+}
+
+.dynamic-admin__generated-field > small {
+  color: var(--da-muted);
+  font-size: 0.69rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.dynamic-admin__checkbox-control {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  color: var(--da-text);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.dynamic-admin__link-note {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.65rem;
+  border: 1px dashed var(--da-border);
+  border-radius: 0.55rem;
+  color: var(--da-muted);
+  font-size: 0.73rem;
+  font-weight: 400;
+}
+
+.dynamic-admin__small-button {
+  justify-self: start;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--da-border);
+  border-radius: 0.45rem;
+  background: var(--da-surface);
+  color: var(--da-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.dynamic-admin__link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.dynamic-admin__link-row a {
+  color: var(--da-primary);
+}
+
+.dynamic-admin__link-row button {
+  border: 0;
+  background: transparent;
+  color: var(--da-danger);
+  font-size: 0.7rem;
+}
+
+.dynamic-admin__media-editor {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.65rem;
+  border: 1px dashed var(--da-border);
+  border-radius: 0.6rem;
+}
+
+.dynamic-admin__upload-button {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--da-border);
+  border-radius: 0.5rem;
+  background: var(--da-surface);
+  color: var(--da-primary);
+  font-size: 0.74rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.dynamic-admin__upload-button input {
+  display: none;
+}
+
+.dynamic-admin__media-editor small {
+  color: var(--da-muted);
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+
+.dynamic-admin__media-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.dynamic-admin__media-thumb {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  overflow: hidden;
+  border: 1px solid var(--da-border);
+  border-radius: 0.55rem;
+  background: var(--da-soft);
+}
+
+.dynamic-admin__media-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dynamic-admin__media-thumb button {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  width: 1.35rem;
+  height: 1.35rem;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.82);
+  color: #fff;
+  font-size: 0.9rem;
+}
+
+.dynamic-admin__empty-fields {
+  padding: 0.8rem;
+  border: 1px dashed var(--da-border);
+  border-radius: 0.6rem;
+  color: var(--da-muted);
+  font-size: 0.78rem;
+}
+
+.dynamic-admin button:focus-visible,
+.dynamic-admin a:focus-visible {
+  outline: 2px solid var(--da-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1050px) {
+  .dynamic-admin__layout {
+    grid-template-columns: minmax(200px, 235px) minmax(0, 1fr);
+  }
+
+  .dynamic-admin__section-header {
+    flex-direction: column;
+  }
+
+  .dynamic-admin__section-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 760px) {
+  .dynamic-admin__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dynamic-admin__sidebar {
+    position: static;
+  }
+
+  .dynamic-admin__section-list {
+    display: flex;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .dynamic-admin__section-entry {
+    flex: 0 0 min(230px, 72vw);
+    border-right: 1px solid var(--da-border);
+    border-bottom: 0;
+  }
+
+  .dynamic-admin__items-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dynamic-admin__items-tools {
+    width: 100%;
+  }
+
+  .dynamic-admin__items-tools input {
+    flex: 1;
+    width: auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .dynamic-admin__page-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dynamic-admin__page-header > button {
+    width: 100%;
+  }
+
+  .dynamic-admin__workspace {
+    padding: 0.75rem;
+  }
+
+  .dynamic-admin__form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dynamic-admin__form-grid > label.full {
+    grid-column: auto;
+  }
+
+  .dynamic-admin__section-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .dynamic-admin__section-actions > button:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .dynamic-admin__items-tools {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dynamic-admin__items-tools input,
+  .dynamic-admin__items-tools button {
+    width: 100%;
+  }
+
+  .dynamic-admin__modal-backdrop {
+    padding: 0;
+  }
+
+  .dynamic-admin__modal,
+  .dynamic-admin__modal--wide {
+    width: 100%;
+    min-height: 100%;
+    max-height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .dynamic-admin__modal > form {
+    padding: 0.9rem;
+  }
+
+  .dynamic-admin__modal-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--da-surface);
+  }
+
+  .dynamic-admin__modal-actions > button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dynamic-admin *,
+  .dynamic-admin *::before,
+  .dynamic-admin *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
