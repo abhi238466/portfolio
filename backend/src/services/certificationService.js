@@ -239,35 +239,66 @@ const validateCertificationInput =
     const validationErrors =
       {};
 
+    /*
+     * For partial updates, validate cross-field rules against the
+     * complete certification state. Values omitted from the request
+     * must retain their existing values instead of being treated as
+     * empty/default values.
+     */
+    const validationData =
+      partial && existingCertification
+        ? {
+            certificateName:
+              existingCertification.certificateName,
+
+            issuingOrganization:
+              existingCertification.issuingOrganization,
+
+            issueDate:
+              existingCertification.issueDate,
+
+            doesNotExpire:
+              existingCertification.doesNotExpire,
+
+            expiryDate:
+              existingCertification.expiryDate,
+
+            credentialUrl:
+              existingCertification.credentialUrl,
+
+            ...data,
+          }
+        : data;
+
     const certificateName =
       normalizeString(
-        data.certificateName
+        validationData.certificateName
       );
 
     const issuingOrganization =
       normalizeString(
-        data.issuingOrganization
+        validationData.issuingOrganization
       );
 
     const issueDate =
       normalizeDate(
-        data.issueDate
+        validationData.issueDate
       );
 
     const doesNotExpire =
       normalizeBoolean(
-        data.doesNotExpire,
+        validationData.doesNotExpire,
         true
       );
 
     const expiryDate =
       normalizeDate(
-        data.expiryDate
+        validationData.expiryDate
       );
 
     const credentialUrl =
       normalizeUrl(
-        data.credentialUrl
+        validationData.credentialUrl
       );
 
     /*
@@ -381,22 +412,6 @@ const validateCertificationInput =
     ) {
       validationErrors.expiryDate =
         "Expiry date cannot be earlier than issue date.";
-    }
-
-    /*
-     * ---------------------------------------------------------------
-     * EXISTING CERTIFICATION
-     * ---------------------------------------------------------------
-     */
-
-    if (
-      existingCertification &&
-      partial
-    ) {
-      /*
-       * When updating a certification,
-       * preserve values that were not supplied.
-       */
     }
 
     /*

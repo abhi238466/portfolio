@@ -79,6 +79,51 @@ const sendError = (
 
 /*
 |--------------------------------------------------------------------------
+| HELPER: CONFIRM CLOUDINARY CERTIFICATION DOCUMENT DELETION
+|--------------------------------------------------------------------------
+|
+| Cloudinary "not found" is treated as success so a partially completed
+| deletion can safely be retried without losing MongoDB metadata.
+|
+*/
+
+const deleteCertificationDocumentFromCloudinary = async (
+  document
+) => {
+  if (!document?.publicId) {
+    const error = new Error(
+      "Certification document Cloudinary public ID is missing."
+    );
+
+    error.statusCode = 500;
+
+    throw error;
+  }
+
+  const result =
+    await deleteCloudinaryCertificationDocument(
+      document.publicId,
+      document.resourceType || "raw"
+    );
+
+  if (
+    !result ||
+    !["ok", "not found"].includes(result.result)
+  ) {
+    const error = new Error(
+      `Cloudinary could not confirm deletion of certification document ${document.publicId}.`
+    );
+
+    error.statusCode = 502;
+
+    throw error;
+  }
+
+  return result;
+};
+
+/*
+|--------------------------------------------------------------------------
 | GET PUBLIC CERTIFICATIONS
 |--------------------------------------------------------------------------
 |
@@ -284,8 +329,19 @@ const updateCertificationController =
 const deleteCertificationController =
   async (req, res) => {
     try {
+      /*
+      |--------------------------------------------------------------------------
+      | FETCH CERTIFICATION BEFORE DELETION
+      |--------------------------------------------------------------------------
+      |
+      | Keep MongoDB metadata until every associated Cloudinary asset
+      | has been confirmed deleted. If any deletion fails, the record
+      | remains available so the operation can be retried safely.
+      |
+      */
+
       const certification =
-        await deleteCertification(
+        await getCertificationById(
           req.params.certificationId
         );
 
@@ -296,41 +352,28 @@ const deleteCertificationController =
           ? certification.documents
           : [];
 
-      const cloudinaryResults =
-        [];
+      /*
+      |--------------------------------------------------------------------------
+      | DELETE ASSOCIATED CLOUDINARY DOCUMENTS
+      |--------------------------------------------------------------------------
+      */
 
-      for (
-        const document of documents
-      ) {
-        if (
-          !document.publicId
-        ) {
-          continue;
-        }
-
-        try {
-          const result =
-            await deleteCloudinaryCertificationDocument(
-              document.publicId,
-              document.resourceType ||
-                "raw"
-            );
-
-          cloudinaryResults.push({
-            publicId:
-              document.publicId,
-
-            result,
-          });
-        } catch (
-          cloudinaryError
-        ) {
-          console.error(
-            "Failed to delete certification document from Cloudinary:",
-            cloudinaryError
-          );
-        }
+      for (const document of documents) {
+        await deleteCertificationDocumentFromCloudinary(
+          document
+        );
       }
+
+      /*
+      |--------------------------------------------------------------------------
+      | DELETE MONGODB CERTIFICATION RECORD
+      |--------------------------------------------------------------------------
+      */
+
+      const deletedCertification =
+        await deleteCertification(
+          req.params.certificationId
+        );
 
       return sendSuccess(
         res,
@@ -339,11 +382,8 @@ const deleteCertificationController =
         {
           certification:
             serializeCertificationForAdmin(
-              certification
+              deletedCertification
             ),
-
-          cloudinaryCleanup:
-            cloudinaryResults,
         }
       );
     } catch (error) {
@@ -578,37 +618,47 @@ const updateCertificationDocumentController =
 const deleteCertificationDocumentController =
   async (req, res) => {
     try {
+      /*
+      |--------------------------------------------------------------------------
+      | FETCH DOCUMENT METADATA WITHOUT REMOVING IT
+      |--------------------------------------------------------------------------
+      */
+
+      const {
+        document,
+      } =
+        await getCertificationDocument(
+          req.params.certificationId,
+          req.params.documentId
+        );
+
+      /*
+      |--------------------------------------------------------------------------
+      | DELETE CLOUDINARY ASSET FIRST
+      |--------------------------------------------------------------------------
+      |
+      | If Cloudinary fails, MongoDB metadata remains intact.
+      | If the following MongoDB save fails, retrying is safe because
+      | Cloudinary "not found" is treated as successful deletion.
+      |
+      */
+
+      const cloudinaryResult =
+        await deleteCertificationDocumentFromCloudinary(
+          document
+        );
+
+      /*
+      |--------------------------------------------------------------------------
+      | REMOVE DOCUMENT METADATA FROM MONGODB
+      |--------------------------------------------------------------------------
+      */
+
       const result =
         await deleteCertificationDocument(
           req.params.certificationId,
           req.params.documentId
         );
-
-      const deletedDocument =
-        result.deletedDocument;
-
-      let cloudinaryResult =
-        null;
-
-      if (
-        deletedDocument?.publicId
-      ) {
-        try {
-          cloudinaryResult =
-            await deleteCloudinaryCertificationDocument(
-              deletedDocument.publicId,
-              deletedDocument.resourceType ||
-                "raw"
-            );
-        } catch (
-          cloudinaryError
-        ) {
-          console.error(
-            "Failed to delete certification document from Cloudinary:",
-            cloudinaryError
-          );
-        }
-      }
 
       return sendSuccess(
         res,
@@ -620,7 +670,8 @@ const deleteCertificationDocumentController =
               result.certification
             ),
 
-          deletedDocument,
+          deletedDocument:
+            result.deletedDocument,
 
           cloudinaryResult,
         }
@@ -651,6 +702,7 @@ const deleteCertificationDocumentController =
 const replaceCertificationDocumentController =
   async (req, res) => {
     let uploadedDocument = null;
+    let replacementSaved = false;
 
     try {
       if (!req.file) {
@@ -695,20 +747,32 @@ const replaceCertificationDocumentController =
           }
         );
 
+      replacementSaved = true;
+
+      let oldDocumentCleanup = {
+        success: true,
+        result: null,
+      };
+
       if (
         result.oldDocument?.publicId &&
         result.oldDocument.publicId !==
           result.newDocument?.publicId
       ) {
         try {
-          await deleteCloudinaryCertificationDocument(
-            result.oldDocument.publicId,
-            result.oldDocument.resourceType ||
-              "raw"
-          );
+          oldDocumentCleanup.result =
+            await deleteCertificationDocumentFromCloudinary(
+              result.oldDocument
+            );
         } catch (
           cloudinaryError
         ) {
+          oldDocumentCleanup = {
+            success: false,
+            message:
+              "The replacement was saved, but the previous Cloudinary document could not be deleted. Cleanup is still required.",
+          };
+
           console.error(
             "Failed to delete replaced certification document from Cloudinary:",
             cloudinaryError
@@ -719,7 +783,9 @@ const replaceCertificationDocumentController =
       return sendSuccess(
         res,
         200,
-        "Certification document replaced successfully.",
+        oldDocumentCleanup.success
+          ? "Certification document replaced successfully."
+          : "Certification document replaced, but previous document cleanup is pending.",
         {
           certification:
             serializeCertificationForAdmin(
@@ -728,6 +794,8 @@ const replaceCertificationDocumentController =
 
           document:
             result.newDocument,
+
+          oldDocumentCleanup,
         }
       );
     } catch (error) {
@@ -738,6 +806,7 @@ const replaceCertificationDocumentController =
        */
 
       if (
+        !replacementSaved &&
         uploadedDocument?.publicId
       ) {
         try {

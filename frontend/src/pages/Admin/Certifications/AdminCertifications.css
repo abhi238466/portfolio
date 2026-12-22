@@ -292,7 +292,7 @@ body:has(input[placeholder="Search certifications"]) select {
 }
 
 body:has(input[placeholder="Search certifications"]) select:disabled {
-  cursor: not-allowed;
+  cursor:not-allowed;
 }
 
 /* =========================================================
@@ -338,7 +338,7 @@ body:has(input[placeholder="Search certifications"]) select:disabled {
     grid-column: auto;
   }
 
-  body:has(input[placeholder="Search certifications"]) div[style*="calc(100vw - 44px)"] {
+  body:has(input[placeholder="Search certifications"]) div[style*="calc(100vh - 44px)"] {
     padding: 16px !important;
   }
 
@@ -421,6 +421,7 @@ body:has(input[placeholder="Search certifications"]) select:disabled {
  */
 
 body:has(input[placeholder="Search certifications"]) [role="alert"],
+body:has(input[placeholder="Search certifications"]) [role="status"],
 body:has(input[placeholder="Search certifications"]) [data-toast],
 body:has(input[placeholder="Search certifications"]) [class*="toast"],
 body:has(input[placeholder="Search certifications"]) [class*="Toast"],
@@ -450,6 +451,8 @@ body:has(input[placeholder="Search certifications"]) [class*="Notification"] {
 
 @media (max-width: 520px) {
   body:has(input[placeholder="Search certifications"]) [role="alert"],
+  body:has(input[placeholder="Search certifications"]) [role="status"],
+body:has(input[placeholder="Search certifications"]) [role="status"],
   body:has(input[placeholder="Search certifications"]) [data-toast],
   body:has(input[placeholder="Search certifications"]) [class*="toast"],
   body:has(input[placeholder="Search certifications"]) [class*="Toast"],
@@ -459,5 +462,198 @@ body:has(input[placeholder="Search certifications"]) [class*="Notification"] {
     right: 12px !important;
     left: 12px !important;
     max-width: none;
+  }
+}
+
+
+/* =========================================================
+   CERTIFICATIONS PAGE LAYOUT + RESPONSIVE REFINEMENTS
+   These selectors match the current AdminCertifications.jsx
+   inline layout values; no component behavior is changed.
+========================================================= */
+
+/* Keep page-level spacing and content width predictable. */
+body:has(input[placeholder="Search certifications"]) div[style*="min-height: 100vh"] {
+  width: 100%;
+  min-width: 0;
+  padding: clamp(16px, 3vw, 28px) !important;
+}
+
+body:has(input[placeholder="Search certifications"]) div[style*="max-width: 1240px"] {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Prevent long names, URLs and document metadata from widening cards. */
+body:has(input[placeholder="Search certifications"]) div[style*="max-width: 1240px"] *,
+body:has(input[placeholder="Search certifications"]) form * {
+  min-width: 0;
+}
+
+body:has(input[placeholder="Search certifications"]) div[style*="padding: 22px"] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Form and filter grids must shrink inside narrow viewports. */
+body:has(input[placeholder="Search certifications"]) form [style*="repeat(2, minmax(0, 1fr))"] {
+  width: 100%;
+  min-width: 0;
+}
+
+body:has(input[placeholder="Search certifications"]) input,
+body:has(input[placeholder="Search certifications"]) textarea,
+body:has(input[placeholder="Search certifications"]) select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Make document rows and their action controls wrap cleanly. */
+body:has(input[placeholder="Search certifications"]) iframe {
+  width: 100%;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius-md);
+}
+
+body:has(input[placeholder="Search certifications"]) img {
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+/* Modal content remains scrollable without clipping its footer/actions. */
+body:has(input[placeholder="Search certifications"]) div[style*="rgba(42,35,30,0.48)"] {
+  overscroll-behavior: contain;
+}
+
+body:has(input[placeholder="Search certifications"]) div[style*="rgba(42,35,30,0.48)"] > div {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overscroll-behavior: contain;
+}
+
+/* The component renders its toast with role="status", not role="alert". */
+body:has(input[placeholder="Search certifications"]) [role="status"] {
+  width: max-content;
+  max-width:min(420px, calc(100vw - 32px));
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+/* =========================================================
+   RESPONSIVE: TABLET AND SMALL LAPTOP
+========================================================= */
+
+@media (max-width: 1100px) {
+  body:has(input[placeholder="Search certifications"]) div[style*="max-width: 1240px"] {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  body:has(input[placeholder="Search certifications"]) div[style*="min-height: 100vh"] {
+    padding: 18px 16px !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) div[style*="max-width: 1240px"] {
+    max-width: 100%;
+  }
+
+  body:has(input[placeholder="Search certifications"]) div[style*="padding: 22px"] {
+    padding: 18px !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) div[style*="rgba(42,35,30,0.48)"] {
+    padding: 12px !important;
+    align-items: flex-start !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) div[style*="rgba(42,35,30,0.48)"] > div {
+    max-height: calc(100dvh - 24px) !important;
+    max-height: calc(100vh - 24px) !important;
+    margin: 0 auto;
+    padding: 18px !important;
+    border-radius: 16px !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) iframe {
+    height: min(60vh, 620px) !important;
+  }
+}
+
+/* =========================================================
+   RESPONSIVE: MOBILE
+========================================================= */
+
+@media (max-width: 520px) {
+  body:has(input[placeholder="Search certifications"]) div[style*="min-height: 100vh"] {
+    padding: 14px 12px !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) h1 {
+    font-size: clamp(25px, 7vw, 28px) !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) div[style*="padding: 22px"] {
+    padding: 15px !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) button {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  body:has(input[placeholder="Search certifications"]) form button {
+    min-width: 0;
+  }
+
+  body:has(input[placeholder="Search certifications"]) div[style*="rgba(42,35,30,0.48)"] {
+    padding: 8px !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) div[style*="rgba(42,35,30,0.48)"] > div {
+    max-height: calc(100dvh - 16px) !important;
+    max-height: calc(100vh - 16px) !important;
+    padding: 15px !important;
+    border-radius: 14px !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) iframe {
+    height: 52vh !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) img {
+    max-height: 52vh !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) [role="status"] {
+    top: 12px !important;
+    right: 12px !important;
+    left: 12px !important;
+    width: auto;
+    max-width: none;
+  }
+}
+
+/* =========================================================
+   RESPONSIVE: VERY SMALL PHONES
+========================================================= */
+
+@media (max-width: 360px) {
+  body:has(input[placeholder="Search certifications"]) div[style*="min-height: 100vh"] {
+    padding: 12px 9px !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) div[style*="padding: 22px"] {
+    padding: 12px !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) div[style*="rgba(42,35,30,0.48)"] > div {
+    padding: 12px !important;
+  }
+
+  body:has(input[placeholder="Search certifications"]) button {
+    font-size: 12px;
   }
 }

@@ -1,4 +1,3 @@
-
 import React, {
   useCallback,
   useEffect,
@@ -28,6 +27,7 @@ const ALLOWED_DOCUMENT_TYPES = [
 ];
 
 const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
+const MAX_CERTIFICATION_DOCUMENTS = 5;
 
 const createEmptyForm = () => ({
   certificateName: "",
@@ -40,7 +40,7 @@ const createEmptyForm = () => ({
   doesNotExpire: true,
   skills: [],
   technologies: [],
-  isVisible: true,
+  isVisible: false,
   isFeatured: false,
   isActive: true,
   displayOrder: 0,
@@ -91,7 +91,7 @@ const normalizeCertificationForForm = (certification) => {
     isVisible:
       certification.isVisible !== undefined
         ? Boolean(certification.isVisible)
-        : true,
+        : false,
     isFeatured: Boolean(certification.isFeatured),
     isActive:
       certification.isActive !== undefined
@@ -2106,10 +2106,20 @@ const AdminCertifications = () => {
                             certificationId
                           )
                         }
-                        disabled={submittingDocument}
+                        disabled={
+                          submittingDocument ||
+                          documents.length >= MAX_CERTIFICATION_DOCUMENTS
+                        }
+                        title={
+                          documents.length >= MAX_CERTIFICATION_DOCUMENTS
+                            ? `Maximum of ${MAX_CERTIFICATION_DOCUMENTS} documents reached.`
+                            : "Upload a certification document"
+                        }
                         style={primaryButtonStyle}
                       >
-                        + Upload Document
+                        {documents.length >= MAX_CERTIFICATION_DOCUMENTS
+                          ? "Document Limit Reached (5/5)"
+                          : "+ Upload Document"}
                       </button>
 
                       <button
@@ -2457,6 +2467,7 @@ const AdminCertifications = () => {
                     name="isVisible"
                     checked={form.isVisible}
                     onChange={handleFormChange}
+                    disabled={!editingId}
                   />
                   Visible
                 </label>
@@ -2481,6 +2492,12 @@ const AdminCertifications = () => {
                   Active
                 </label>
               </div>
+
+              {!editingId && (
+                <small style={helpTextStyle}>
+                  New certifications are saved as hidden. You can make them visible after creating them.
+                </small>
+              )}
 
               <div
                 style={{
