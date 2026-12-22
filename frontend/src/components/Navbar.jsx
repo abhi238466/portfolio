@@ -45,7 +45,12 @@ function Navbar({
   |--------------------------------------------------------------------------
   */
 
-  const [isDarkMode, setIsDarkMode] = useState(true);
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    // Follow the theme already applied by the global app stylesheet.
+    // This prevents the Navbar from forcing Dark mode on first render
+    // when the application is currently using its Light default.
+    return document.documentElement.classList.contains("dark");
+  });
 
   /*
   |--------------------------------------------------------------------------

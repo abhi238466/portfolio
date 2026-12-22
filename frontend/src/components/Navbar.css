@@ -1121,22 +1121,39 @@
 }
 
 /* =========================================================
-   FINAL NAVBAR RESPONSIVE + THEME SAFETY OVERRIDES
-   Keeps all navigation content data-driven.
+   FINAL NAVBAR THEME + RESPONSIVE REFINEMENT
+   Uses the global App.css palette as the single source of truth.
+   No independent blue/coral palette is introduced here.
    ========================================================= */
 
 .navbar {
-  --navbar-accent: var(--app-accent, var(--app-coral, #7895d8));
-  --navbar-accent-soft: var(--app-accent-soft, color-mix(in srgb, var(--navbar-accent) 14%, transparent));
-  --navbar-panel-bg: var(--app-surface, #171b23);
+  --navbar-accent: var(--app-accent, var(--app-coral, #a77f57));
+  --navbar-accent-strong: var(--app-accent-strong, var(--app-focus, #896744));
+  --navbar-accent-soft: var(--app-accent-soft, rgba(167, 127, 87, 0.12));
+  --navbar-panel-bg: var(--app-surface, #fcfbf8);
+  --navbar-panel-text: var(--app-text, #292722);
+  --navbar-panel-border: var(--app-border, rgba(47, 43, 36, 0.13));
   isolation: isolate;
 }
 
 .navbar-container,
 .navbar-mobile-panel {
-  color: var(--app-text, #f3f5f8);
-  background-color: var(--navbar-panel-bg);
-  border-color: var(--app-border, rgba(128, 145, 170, 0.24));
+  color: var(--navbar-panel-text);
+  background: var(--navbar-panel-bg);
+  border-color: var(--navbar-panel-border);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  backdrop-filter: blur(22px) saturate(135%);
+}
+
+.navbar-brand,
+.navbar-nav-link,
+.navbar-icon-button,
+.navbar-admin-button,
+.navbar-mobile-toggle,
+.navbar-mobile-link,
+.navbar-mobile-theme-button,
+.navbar-mobile-admin-button {
+  color: var(--app-text);
 }
 
 .navbar-brand:hover,
@@ -1147,12 +1164,15 @@
 }
 
 .navbar-brand-mark {
-  border-color: color-mix(in srgb, var(--navbar-accent) 42%, var(--app-border, transparent));
-  background: linear-gradient(145deg, color-mix(in srgb, var(--navbar-accent) 18%, var(--navbar-panel-bg)), color-mix(in srgb, var(--navbar-accent) 5%, var(--navbar-panel-bg)));
+  border-color: color-mix(in srgb, var(--navbar-accent) 42%, var(--navbar-panel-border));
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--navbar-accent) 17%, var(--navbar-panel-bg)),
+    color-mix(in srgb, var(--navbar-accent) 5%, var(--navbar-panel-bg))
+  );
 }
 
 .navbar-brand-mark::before {
-  background: color-mix(in srgb, var(--navbar-accent) 28%, transparent);
+  background: color-mix(in srgb, var(--navbar-accent) 25%, transparent);
 }
 
 .navbar-brand-letter,
@@ -1161,28 +1181,36 @@
 .navbar-mobile-link.is-active .navbar-mobile-link-number,
 .navbar-mobile-link:hover .navbar-mobile-link-arrow,
 .navbar-mobile-admin-button svg {
-  color: var(--navbar-accent);
+  color: var(--navbar-accent-strong);
 }
 
 .navbar-active-indicator {
   background: var(--navbar-accent);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--navbar-accent) 62%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--navbar-accent) 42%, transparent);
 }
 
 .navbar-admin-button,
 .navbar-mobile-admin-button {
-  border-color: color-mix(in srgb, var(--navbar-accent) 34%, var(--app-border, transparent));
-  background: linear-gradient(135deg, color-mix(in srgb, var(--navbar-accent) 12%, var(--navbar-panel-bg)), color-mix(in srgb, var(--navbar-accent) 4%, var(--navbar-panel-bg)));
-  color: var(--app-text, #f3f5f8);
+  color: var(--app-text);
+  border-color: color-mix(in srgb, var(--navbar-accent) 35%, var(--navbar-panel-border));
+  background: color-mix(in srgb, var(--navbar-accent-soft) 65%, var(--navbar-panel-bg));
 }
 
 .navbar-admin-button:hover,
 .navbar-mobile-admin-button:hover {
-  border-color: color-mix(in srgb, var(--navbar-accent) 55%, var(--app-border, transparent));
-  background: linear-gradient(135deg, color-mix(in srgb, var(--navbar-accent) 18%, var(--navbar-panel-bg)), color-mix(in srgb, var(--navbar-accent) 8%, var(--navbar-panel-bg)));
+  border-color: color-mix(in srgb, var(--navbar-accent) 58%, var(--navbar-panel-border));
+  background: color-mix(in srgb, var(--navbar-accent-soft) 100%, var(--navbar-panel-bg));
+}
+
+.navbar-nav-link:hover,
+.navbar-nav-link.is-active,
+.navbar-mobile-link:hover,
+.navbar-mobile-link.is-active {
+  color: var(--app-text);
 }
 
 .navbar-mobile-panel {
+  position: fixed;
   top: calc(env(safe-area-inset-top, 0px) + 88px);
   bottom: auto;
   max-height: calc(100vh - 104px - env(safe-area-inset-bottom, 0px));
@@ -1193,33 +1221,34 @@
   -webkit-overflow-scrolling: touch;
   scrollbar-gutter: stable;
   touch-action: pan-y;
+  color: var(--app-text);
+  background: var(--navbar-panel-bg);
 }
 
-.navbar-mobile-navigation {
-  min-width: 0;
-}
-
-.navbar-mobile-link {
+.navbar-mobile-navigation,
+.navbar-mobile-link,
+.navbar-mobile-link-label {
   min-width: 0;
 }
 
 .navbar-mobile-link-label {
-  min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .navbar-mobile-footer {
   position: sticky;
   bottom: -1px;
-  z-index: 1;
-  padding-top: 8px;
-  padding-bottom: max(2px, env(safe-area-inset-bottom, 0px));
+  z-index: 2;
+  padding-top: 10px;
+  padding-bottom: max(4px, env(safe-area-inset-bottom, 0px));
   background: var(--navbar-panel-bg);
+  border-top: 1px solid var(--app-border-soft, var(--app-border));
 }
 
 .navbar-mobile-link.is-active {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--navbar-accent) 13%, transparent), transparent);
-  border-color: color-mix(in srgb, var(--navbar-accent) 22%, transparent);
+  color: var(--app-text);
+  background: linear-gradient(90deg, var(--navbar-accent-soft), transparent 92%);
+  border-color: color-mix(in srgb, var(--navbar-accent) 25%, transparent);
 }
 
 .navbar-nav-link:focus-visible,
@@ -1230,23 +1259,24 @@
 .navbar-mobile-link:focus-visible,
 .navbar-mobile-theme-button:focus-visible,
 .navbar-mobile-admin-button:focus-visible {
-  outline: 2px solid var(--navbar-accent);
+  outline: 2px solid var(--app-focus, var(--navbar-accent));
   outline-offset: 3px;
 }
 
 html.light .navbar-container,
 html.light .navbar-mobile-panel {
-  color: var(--app-text, #202735);
-  background-color: var(--app-surface, #ffffff);
-  border-color: var(--app-border, rgba(35, 48, 68, 0.16));
-  box-shadow: 0 18px 48px var(--app-shadow, rgba(25, 35, 52, 0.12)), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  color: var(--app-text);
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  box-shadow: 0 18px 48px var(--app-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
 html.dark .navbar-container,
 html.dark .navbar-mobile-panel {
-  color: var(--app-text, #f3f5f8);
-  background-color: var(--app-surface, #171b23);
-  border-color: var(--app-border, rgba(160, 175, 198, 0.18));
+  color: var(--app-text);
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  box-shadow: 0 22px 58px var(--app-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.035);
 }
 
 @media (max-width: 800px) {
@@ -1292,5 +1322,6 @@ html.dark .navbar-mobile-panel {
   .navbar-mobile-link-arrow {
     scroll-behavior: auto;
     transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }
