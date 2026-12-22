@@ -578,6 +578,160 @@ function SectionHeading({
   );
 }
 
+
+/* =========================================================
+   ADMIN-DRIVEN DYNAMIC SECTIONS
+   Each section owns its own item collection and grid.
+========================================================= */
+
+const getDynamicValue = (item, field) => {
+  const values = item?.values || item?.fieldValues || {};
+  return values?.[field?.key] ?? item?.[field?.key] ?? "";
+};
+
+const displayDynamicValue = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  if (Array.isArray(value)) return value.map((entry) =>
+    typeof entry === "object" ? entry?.label || entry?.name || entry?.value || "" : entry
+  ).filter(Boolean).join(", ");
+  if (typeof value === "object") return value?.label || value?.name || value?.value || "";
+  return String(value);
+};
+
+function DynamicField({ field, item }) {
+  const value = getDynamicValue(item, field);
+  const type = String(field?.type || "text").toLowerCase();
+
+  if (["image", "file", "document", "media"].includes(type)) {
+    const files = asArray(value).length ? asArray(value) : value ? [value] : [];
+    const usable = files.filter((file) => getDocumentUrl(file) || typeof file === "string");
+    if (!usable.length) return null;
+    return (
+      <div className="public-dynamic-field public-dynamic-field-media">
+        <span>{field?.label || "Media"}</span>
+        <MediaPreview
+          items={usable.map((file) => typeof file === "string" ? { url: file, name: field?.label } : file)}
+          className="public-dynamic-media"
+        />
+      </div>
+    );
+  }
+
+  if (type === "url" || type === "link") {
+    const url = typeof value === "string" ? value : value?.url;
+    if (!url) return null;
+    return (
+      <div className="public-dynamic-field">
+        <span>{field?.label || "Link"}</span>
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          {value?.label || url} <ExternalLink size={14} />
+        </a>
+      </div>
+    );
+  }
+
+  const formatted = displayDynamicValue(value);
+  if (!formatted) return null;
+  return (
+    <div className="public-dynamic-field">
+      <span>{field?.label || field?.key}</span>
+      <strong>{formatted}</strong>
+    </div>
+  );
+}
+
+function DynamicSectionBlock({ section }) {
+  const items = asArray(section?.items)
+    .filter(visibleItem)
+    .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder));
+  const fields = asArray(section?.fields)
+    .filter((field) => field?.isVisible !== false && field?.visible !== false)
+    .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder));
+
+  if (!items.length) return null;
+
+  return (
+    <section
+      id={`dynamic-${section?.slug || section?._id || section?.id}`}
+      className="public-section public-dynamic-section"
+      data-section-id={section?._id || section?.id || section?.slug}
+    >
+      <SectionHeading
+        eyebrow={section?.eyebrow || "PORTFOLIO / MORE"}
+        title={section?.title || "More"}
+        description={section?.subtitle || section?.description}
+      />
+      <div className="public-card-grid public-dynamic-grid">
+        {items.map((item, index) => {
+          const media = getMediaItems(item, ["media", "images", "documents", "files", "attachments"]);
+          const links = asArray(item?.links).filter(visibleItem);
+          const timeline = item?.timeline;
+          const timelineEntries = asArray(timeline?.items || timeline?.entries || timeline);
+          return (
+            <article
+              className="public-panel public-dynamic-card"
+              key={item?._id || item?.id || `${section?.slug || "section"}-${index}`}
+            >
+              {item?.subtitle && <span className="public-dynamic-subtitle">{item.subtitle}</span>}
+              <h3>{item?.title || item?.name || `Item ${index + 1}`}</h3>
+              {item?.description && <p>{item.description}</p>}
+
+              {fields.length > 0 && (
+                <div className="public-dynamic-fields">
+                  {fields.map((field) => (
+                    <DynamicField
+                      key={field?._id || field?.key}
+                      field={field}
+                      item={item}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {timelineEntries.length > 0 && (
+                <div className="public-dynamic-timeline">
+                  {timelineEntries.map((entry, entryIndex) => (
+                    <div className="public-dynamic-timeline-entry" key={entry?._id || entry?.id || entryIndex}>
+                      <strong>{entry?.label || entry?.title || entry?.status || `Step ${entryIndex + 1}`}</strong>
+                      {(entry?.startDate || entry?.endDate || entry?.date) && (
+                        <span>{dateRange(entry?.startDate || entry?.date, entry?.endDate, entry?.isCurrent)}</span>
+                      )}
+                      {entry?.description && <p>{entry.description}</p>}
+                      {Number.isFinite(Number(entry?.progress)) && entry?.progress !== "" && (
+                        <div className="public-dynamic-progress">
+                          <span style={{ width: `${Math.max(0, Math.min(100, Number(entry.progress)))}%` }} />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {media.length > 0 && (
+                <MediaPreview items={media} className="public-dynamic-media" />
+              )}
+
+              {links.length > 0 && (
+                <div className="public-card-actions public-dynamic-links">
+                  {links.map((link, linkIndex) => {
+                    const href = link?.url || link?.href;
+                    if (!href) return null;
+                    return (
+                      <a key={link?._id || link?.id || `${href}-${linkIndex}`} href={href} target="_blank" rel="noopener noreferrer">
+                        {link?.label || link?.title || "Open link"} <ExternalLink size={14} />
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 /* =========================================================
    PUBLIC HOME COMPONENT
 ========================================================= */
@@ -589,11 +743,14 @@ function PublicHome({
   experiences = [],
   education = [],
   certifications = [],
+  dynamicSections = [],
   socialLinks = {},
   publicResumeUrl = "",
 }) {
 
   const [selectedDetail, setSelectedDetail] = useState(null);
+  const [typedRole, setTypedRole] = useState("");
+  const [roleIndex, setRoleIndex] = useState(0);
 
   const isRestoringHistory = useRef(false);
   const selectedDetailRef = useRef(null);
@@ -702,6 +859,38 @@ function PublicHome({
     .map((item) => item?.text)
     .filter(Boolean);
 
+  const roleTitles = roles.length ? roles : [headline || "Full Stack Developer"];
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer;
+    let characterIndex = 0;
+    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (prefersReducedMotion) {
+      setTypedRole(roleTitles[roleIndex % roleTitles.length] || "Full Stack Developer");
+      return undefined;
+    }
+    const currentRole = roleTitles[roleIndex % roleTitles.length] || "Full Stack Developer";
+    setTypedRole("");
+    const typeNext = () => {
+      if (cancelled) return;
+      characterIndex += 1;
+      setTypedRole(currentRole.slice(0, characterIndex));
+      if (characterIndex < currentRole.length) {
+        timer = window.setTimeout(typeNext, 75);
+      } else {
+        timer = window.setTimeout(() => {
+          if (!cancelled) setRoleIndex((index) => (index + 1) % roleTitles.length);
+        }, 1700);
+      }
+    };
+    timer = window.setTimeout(typeNext, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [roleIndex, roleTitles.join("|")]);
+
   const profilePhoto =
     profile?.profilePhoto?.url ||
     profile?.profilePhoto?.secureUrl ||
@@ -748,7 +937,7 @@ const resumeUrl =
   const contactUrl =
     hero?.secondaryCta?.url ||
     emailUrl ||
-    "#contact";
+    "#about";
 
   /* -------------------------------------------------------
      PUBLIC DATA
@@ -900,9 +1089,7 @@ const resumeUrl =
 
             <div className="public-home-role">
               &gt;{" "}
-              {headline ||
-                roles[0] ||
-                "Full Stack Developer"}
+              {typedRole || roleTitles[roleIndex % roleTitles.length]}
 
               <span className="public-home-cursor">
                 _
@@ -1130,93 +1317,6 @@ const resumeUrl =
       </section>
 
       {/* =================================================
-          ABOUT
-      ================================================= */}
-
-      <section
-        id="about"
-        className="public-section public-about-section"
-      >
-        <SectionHeading
-          eyebrow="01 / ABOUT"
-          title="A little about me"
-          description="A quick introduction, directly from the profile managed in the admin panel."
-        />
-
-        <div className="public-about-grid">
-          <div className="public-panel public-about-copy">
-            <p>
-              {profile?.shortBio ||
-                description ||
-                "Profile information will appear here once it is published from the admin dashboard."}
-            </p>
-
-           {profile?.location && (
-  <span className="public-meta">
-    <MapPin size={15} />
-
-    {profile.location}
-  </span>
-)}
-
-{profile?.currentAddress && (
-  <span className="public-meta">
-    <MapPin size={15} />
-
-    <strong>Current Address:</strong>
-
-    <span className="public-meta-value">
-      {profile.currentAddress}
-    </span>
-  </span>
-)}
-
-{profile?.permanentAddress && (
-  <span className="public-meta">
-    <MapPin size={15} />
-
-    <strong>Permanent Address:</strong>
-
-    <span className="public-meta-value">
-      {profile.permanentAddress}
-    </span>
-  </span>
-)}
-          </div>
-
-          <div className="public-panel public-facts">
-            <div>
-              <span>Name</span>
-
-              <strong>{name || "—"}</strong>
-            </div>
-
-            <div>
-              <span>Headline</span>
-
-              <strong>{headline || "—"}</strong>
-            </div>
-
-            <div>
-              <span>Email</span>
-
-              <strong>
-                {profile?.email || "—"}
-              </strong>
-            </div>
-
-            <div>
-              <span>Phone</span>
-
-              <strong>
-                {profile?.phone || "—"}
-              </strong>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* =================================================
           SKILLS
       ================================================= */}
 
@@ -1225,7 +1325,7 @@ const resumeUrl =
         className="public-section"
       >
         <SectionHeading
-          eyebrow="02 / SKILLS"
+          eyebrow="01 / SKILLS"
           title="Tools I work with"
           description="Technologies collected from published projects, experience and certifications."
         />
@@ -1258,7 +1358,7 @@ const resumeUrl =
         className="public-section"
       >
         <SectionHeading
-          eyebrow="03 / PROJECTS"
+          eyebrow="02 / PROJECTS"
           title="Selected work"
           description="Projects published through the admin CMS."
         />
@@ -1342,7 +1442,7 @@ const resumeUrl =
         className="public-section"
       >
         <SectionHeading
-          eyebrow="04 / EXPERIENCE"
+          eyebrow="03 / EXPERIENCE"
           title="Where I have learned"
           description="Professional experience and practical learning published from the admin panel."
         />
@@ -1431,7 +1531,7 @@ const resumeUrl =
         className="public-section"
       >
         <SectionHeading
-          eyebrow="05 / EDUCATION"
+          eyebrow="04 / EDUCATION"
           title="Academic journey"
           description="Education records marked visible in the admin CMS."
         />
@@ -1525,7 +1625,7 @@ const resumeUrl =
         className="public-section"
       >
         <SectionHeading
-          eyebrow="06 / CERTIFICATIONS"
+          eyebrow="05 / CERTIFICATIONS"
           title="Continuous learning"
           description="Certificates published and marked visible by the administrator."
         />
@@ -1606,33 +1706,55 @@ const resumeUrl =
       </section>
 
       {/* =================================================
-          CONTACT
+          ADMIN DYNAMIC SECTIONS
+      ================================================= */}
+
+      {asArray(dynamicSections?.sections || dynamicSections?.data || dynamicSections)
+        .filter((section) => section && section.isActive !== false && section.isVisible !== false && section.visible !== false)
+        .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder))
+        .map((section) => (
+          <DynamicSectionBlock
+            key={section?._id || section?.id || section?.slug}
+            section={section}
+          />
+        ))}
+
+      <DetailsModal
+        detail={selectedDetail}
+        onClose={closeDetail}
+      />
+
+      {/* =================================================
+          ABOUT
       ================================================= */}
 
       <section
-        id="contact"
-        className="public-section public-contact-section"
+        id="about"
+        className="public-section public-about-section"
       >
         <SectionHeading
-          eyebrow="07 / CONTACT"
-          title="Let's build something useful"
-          description="Have a project, opportunity or question? Reach out through the available contact details."
+          eyebrow="ABOUT / PROFILE"
+          title="A little about me"
+          description="A quick introduction, directly from the profile managed in the admin panel."
         />
 
-        <div className="public-panel public-contact-card">
-          <div>
-            <h3>
-              {name
-                ? `Connect with ${name}`
-                : "Let's connect"}
-            </h3>
-
+        <div className="public-about-grid">
+          <div className="public-panel public-about-copy">
             <p>
-              {profile?.email ||
-                "Your contact email will appear here when it is published."}
+              {profile?.shortBio ||
+                description ||
+                "Profile information will appear here once it is published from the admin dashboard."}
             </p>
 
-            {profile?.currentAddress && (
+           {profile?.location && (
+  <span className="public-meta">
+    <MapPin size={15} />
+
+    {profile.location}
+  </span>
+)}
+
+{profile?.currentAddress && (
   <span className="public-meta">
     <MapPin size={15} />
 
@@ -1657,40 +1779,37 @@ const resumeUrl =
 )}
           </div>
 
-          <div className="public-contact-actions">
-            {emailUrl && (
-              <a
-                className="public-home-primary-button"
-                href={emailUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Email me
+          <div className="public-panel public-facts">
+            <div>
+              <span>Name</span>
 
-                <Mail size={17} />
-              </a>
-            )}
+              <strong>{name || "—"}</strong>
+            </div>
 
-            {linkedinUrl && (
-              <a
-                className="public-home-secondary-button"
-                href={linkedinUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                LinkedIn
+            <div>
+              <span>Headline</span>
 
-                <ExternalLink size={16} />
-              </a>
-            )}
+              <strong>{headline || "—"}</strong>
+            </div>
+
+            <div>
+              <span>Email</span>
+
+              <strong>
+                {profile?.email || "—"}
+              </strong>
+            </div>
+
+            <div>
+              <span>Phone</span>
+
+              <strong>
+                {profile?.phone || "—"}
+              </strong>
+            </div>
           </div>
         </div>
       </section>
-
-      <DetailsModal
-        detail={selectedDetail}
-        onClose={closeDetail}
-      />
 
       {/* =================================================
           FOOTER
