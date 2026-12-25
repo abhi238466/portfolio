@@ -451,6 +451,8 @@ function DetailRow({ label, value }) {
 }
 
 function DetailsModal({ detail, onClose }) {
+  const [verificationUnavailable, setVerificationUnavailable] = useState(false);
+
   /* -------------------------------------------------------
      SCROLL LOCK (JS fallback)
      The CSS also has `body:has(.public-detail-backdrop)`,
@@ -642,9 +644,58 @@ function DetailsModal({ detail, onClose }) {
               <DetailRow label="Education level" value={item?.educationLevel} />
               <DetailRow label="Field of study" value={item?.fieldOfStudy} />
               <DetailRow label="Board / University" value={item?.boardOrUniversity} />
+              <DetailRow label="Location" value={item?.location} />
               <DetailRow label="Duration" value={dateRange(item?.startDate, item?.endDate, item?.currentlyStudying)} />
               <DetailRow label="Grade" value={item?.grade} />
+              <DetailRow label="Percentage" value={item?.percentage !== "" && item?.percentage !== null && item?.percentage !== undefined ? `${item.percentage}%` : ""} />
               <DetailRow label="CGPA" value={item?.cgpa} />
+
+              {Array.isArray(item?.highlights) && item.highlights.filter((entry) => String(entry ?? "").trim()).length > 0 && (
+                <div className="public-detail-media-section public-education-highlights">
+                  <h3>Highlights</h3>
+                  <ul>
+                    {item.highlights
+                      .filter((entry) => String(entry ?? "").trim())
+                      .map((highlight, index) => (
+                        <li key={`${index}-${String(highlight)}`}>
+                          {String(highlight)}
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="public-detail-links public-education-verification">
+                {item?.officialVerificationUrl ? (
+                  <a
+                    className="public-detail-link"
+                    href={item.officialVerificationUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Verify result <ExternalLink size={14} />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    className="public-detail-link"
+                    onClick={() => setVerificationUnavailable(true)}
+                    aria-describedby="public-education-verification-message"
+                  >
+                    Verify result <ExternalLink size={14} />
+                  </button>
+                )}
+                {verificationUnavailable && !item?.officialVerificationUrl && (
+                  <span
+                    id="public-education-verification-message"
+                    className="public-education-verification-message"
+                    role="status"
+                  >
+                    Official verification URL is not available yet.
+                  </span>
+                )}
+              </div>
+
               <div className="public-detail-description public-readable-copy">
                 {item?.description}
               </div>
@@ -679,7 +730,7 @@ function DetailsModal({ detail, onClose }) {
               <h3>Documents & media</h3>
               <MediaPreview
                 items={media}
-                className="public-detail-media"
+                className={type === "education" ? "public-detail-media public-education-media" : "public-detail-media"}
               />
             </div>
           )}

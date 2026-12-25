@@ -4737,3 +4737,112 @@ html.dark .public-home .public-meta > svg {
 #experience .public-timeline-item .public-markdown-content > p:last-child {
   margin-bottom: 0;
 }
+
+/* =========================================================
+   EDUCATION DETAIL — DYNAMIC ACADEMIC INFORMATION
+   Scoped to the Education detail modal only.
+========================================================= */
+
+.public-education-highlights {
+  width: 100%;
+  margin-top: 24px;
+  padding: 0;
+}
+
+.public-education-highlights ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.public-education-highlights li {
+  position: relative;
+  padding: 11px 14px 11px 34px;
+  border: 1px solid var(--public-border, rgba(134, 166, 255, 0.2));
+  border-radius: 12px;
+  background: var(--public-panel-soft, rgba(255, 255, 255, 0.035));
+  color: var(--public-text, #e5ecff);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.public-education-highlights li::before {
+  position: absolute;
+  top: 17px;
+  left: 14px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--public-accent, #86a6ff);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--public-accent, #86a6ff) 45%, transparent);
+  content: "";
+}
+
+.public-education-verification {
+  align-items: center;
+  margin-top: 22px;
+}
+
+.public-education-verification > button {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.public-education-verification-message {
+  color: var(--public-muted, #a9bce9);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.public-education-media .public-media-item:not(:has(img)) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 112px;
+  padding: 18px;
+  border-color: var(--public-border-strong, rgba(134, 166, 255, 0.3));
+  border-radius: 15px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--public-accent, #86a6ff) 13%, transparent),
+    var(--public-panel-soft, rgba(255, 255, 255, 0.035))
+  );
+}
+
+.public-education-media .public-media-item:not(:has(img)) > svg {
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border: 1px solid var(--public-border-strong, rgba(134, 166, 255, 0.3));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--public-accent, #86a6ff) 12%, transparent);
+  color: var(--public-accent, #86a6ff);
+}
+
+.public-education-media .public-media-item:not(:has(img)) > span:not(.public-media-item-label) {
+  color: var(--public-text, #f1f5ff);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.public-education-media .public-media-item:not(:has(img)) .public-media-item-label {
+  margin-left: auto;
+  color: var(--public-muted, #a9bce9);
+  font-size: 11px;
+}
+
+@media (max-width: 640px) {
+  .public-education-verification {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .public-education-media .public-media-item:not(:has(img)) {
+    min-height: 96px;
+    padding: 14px;
+  }
+}
