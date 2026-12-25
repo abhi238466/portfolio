@@ -169,6 +169,9 @@ function AdminProfile() {
   const [resume, setResume] =
     useState(null);
 
+    const [resumePreviewUrl, setResumePreviewUrl] =
+    useState("");
+
   const [hasPersistedResume, setHasPersistedResume] =
     useState(false);
 
@@ -440,6 +443,20 @@ function AdminProfile() {
       }
     };
   }, [profilePhotoPreview]);
+
+  /*
+  |--------------------------------------------------------------------------
+  | CLEANUP RESUME PREVIEW URL
+  |--------------------------------------------------------------------------
+  */
+
+  useEffect(() => {
+    return () => {
+      if (resumePreviewUrl) {
+        URL.revokeObjectURL(resumePreviewUrl);
+      }
+    };
+  }, [resumePreviewUrl]);
 
   /*
 |--------------------------------------------------------------------------
@@ -716,48 +733,12 @@ useEffect(() => {
       return;
     }
 
-    // Preview a newly selected PDF before uploading it.
+    // Preview a newly selected PDF inside the admin page.
+    // This avoids browser popup blocking completely.
     if (resume instanceof File) {
-      const previewUrl =
-        URL.createObjectURL(resume);
-
-      const previewWindow = window.open(
-        previewUrl,
-        "_blank"
-      );
-
-      if (!previewWindow) {
-        URL.revokeObjectURL(previewUrl);
-
-        setStatus({
-          type: "warning",
-          message:
-            "⚠️ Please allow pop-ups to preview the resume.",
-        });
-
-        return;
-      }
-
-      window.setTimeout(() => {
-        URL.revokeObjectURL(previewUrl);
-      }, 5 * 60 * 1000);
-
-      return;
-    }
-
-    // Open a blank tab synchronously so the browser does not block it.
-    const previewWindow = window.open(
-      "about:blank",
-      "_blank"
-    );
-
-    if (!previewWindow) {
-      setStatus({
-        type: "warning",
-        message:
-          "⚠️ Please allow pop-ups to preview the resume.",
-      });
-
+      const previewUrl = URL.createObjectURL(resume);
+      setResumePreviewUrl(previewUrl);
+      clearTemporaryStatus();
       return;
     }
 
@@ -786,7 +767,6 @@ useEffect(() => {
           response.status === 401 ||
           response.status === 403
         ) {
-          previewWindow.close();
           navigate(
             "/admin/login?auth=required",
             { replace: true }
@@ -813,25 +793,16 @@ useEffect(() => {
         );
       }
 
-      const previewUrl =
-        URL.createObjectURL(pdfBlob);
-
-      previewWindow.location.replace(
-        previewUrl
+      setResumePreviewUrl(
+        URL.createObjectURL(pdfBlob)
       );
-
-      window.setTimeout(() => {
-        URL.revokeObjectURL(previewUrl);
-      }, 5 * 60 * 1000);
 
       setStatus({
         type: "success",
         message:
-          "📄 Current resume preview opened successfully.",
+          "📄 Current resume preview loaded successfully.",
       });
     } catch (error) {
-      previewWindow.close();
-
       console.error(
         "Resume preview error:",
         error
@@ -841,9 +812,13 @@ useEffect(() => {
         type: "error",
         message:
           error.message ||
-          "Failed to open resume preview.",
+          "Failed to load resume preview.",
       });
     }
+  };
+
+  const handleCloseResumePreview = () => {
+    setResumePreviewUrl("");
   };
 
   /*
@@ -3663,6 +3638,112 @@ useEffect(() => {
       {/* ================================================================
           CONFIRMATION MODAL
           ================================================================ */}
+
+      {resumePreviewUrl && (
+        <div
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              handleCloseResumePreview();
+            }
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 10001,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "16px",
+            background: "rgba(15, 18, 24, 0.78)",
+            backdropFilter: "blur(4px)",
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Resume PDF preview"
+            style={{
+              width: "min(100%, 1050px)",
+              height: "min(92vh, 920px)",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+              borderRadius: "14px",
+              background: "#ffffff",
+              boxShadow: "0 24px 80px rgba(0, 0, 0, 0.35)",
+            }}
+          >
+            <div
+              style={{
+                minHeight: "58px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "12px",
+                padding: "10px 16px",
+                borderBottom: "1px solid #e5e7eb",
+              }}
+            >
+              <div
+                style={{
+                  minWidth: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "3px",
+                }}
+              >
+                <strong style={{ color: "#171717", fontSize: "14px" }}>
+                  Resume preview
+                </strong>
+                <span
+                  style={{
+                    overflow: "hidden",
+                    color: "#737373",
+                    fontSize: "12px",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {resume?.name || "Current resume"}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCloseResumePreview}
+                aria-label="Close resume preview"
+                style={{
+                  width: "36px",
+                  height: "36px",
+                  flexShrink: 0,
+                  display: "grid",
+                  placeItems: "center",
+                  border: "1px solid #e5e7eb",
+                  borderRadius: "9px",
+                  background: "#ffffff",
+                  color: "#262626",
+                  cursor: "pointer",
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <iframe
+              src={resumePreviewUrl}
+              title="Resume PDF preview"
+              style={{
+                width: "100%",
+                flex: 1,
+                minHeight: 0,
+                border: 0,
+                background: "#ffffff",
+              }}
+            />
+          </section>
+        </div>
+      )}
 
       {confirmAction && (
         <div
