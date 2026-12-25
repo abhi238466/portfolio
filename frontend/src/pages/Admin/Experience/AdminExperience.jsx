@@ -2274,6 +2274,15 @@ const AdminExperience =
                 experience,
                 document
             ) => {
+                const previewWindow = window.open("about:blank", "_blank");
+                if (!previewWindow) throw new Error("Browser blocked the document preview popup. Please allow popups and try again.");
+
+
+
+
+
+
+
                 const experienceId =
                     String(
                         experience._id ||
@@ -2311,13 +2320,7 @@ const AdminExperience =
                             }
                         );
 
-                    if (
-                        handleUnauthorized(
-                            response
-                        )
-                    ) {
-                        return;
-                    }
+                    if (handleUnauthorized(response)) { previewWindow.close(); return; }
 
                     if (
                         !response.ok
@@ -2341,12 +2344,9 @@ const AdminExperience =
                         );
                     }
 
-                    window.open(
-                        data.url,
-                        "_blank",
-                        "noopener,noreferrer"
-                    );
+                    previewWindow.location.href = data.url;
                 } catch (error) {
+                    if (!previewWindow.closed) previewWindow.close();
                     console.error(
                         "Secure document URL error:",
                         error

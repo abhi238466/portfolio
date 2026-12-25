@@ -589,13 +589,51 @@ function DetailsModal({ detail, onClose }) {
                 label="Duration"
                 value={dateRange(item?.startDate, item?.endDate, item?.currentlyWorking)}
               />
-              <DetailRow label="Work mode" value={item?.workMode} />
+              <DetailRow
+                label="Work mode"
+                value={
+                  item?.workMode
+                    ? `${String(item.workMode).charAt(0).toUpperCase()}${String(item.workMode).slice(1)}`
+                    : ""
+                }
+              />
               <DetailRow label="Technologies" value={item?.technologies} />
               <DetailRow label="Skills" value={item?.skills} />
-              <ExperienceTimelineView item={item} entries={getTimelineEntries(item)} />
-              <div className="public-detail-description public-readable-copy">
-                {item?.description}
-              </div>
+              <ExperienceTimelineView
+                item={item}
+                entries={getTimelineEntries(item)}
+                companyWebsite={item?.companyWebsite}
+                certificateUrl={item?.certificateUrl}
+              />
+              {media.length > 0 && (
+                <div className="public-detail-media-section">
+                  <h3>Documents & media</h3>
+                  <MediaPreview
+                    items={media}
+                    className="public-detail-media"
+                  />
+                </div>
+              )}
+              {item?.description && (
+                <MarkdownDescription
+                  className="public-detail-description public-readable-copy"
+                  value={item.description}
+                />
+              )}
+              {Array.isArray(item?.responsibilities) && item.responsibilities.filter((entry) => String(entry ?? "").trim()).length > 0 && (
+                <div className="public-detail-media-section public-detail-responsibilities">
+                  <h3>Responsibilities</h3>
+                  <ul>
+                    {item.responsibilities
+                      .filter((entry) => String(entry ?? "").trim())
+                      .map((responsibility, index) => (
+                        <li key={`${index}-${String(responsibility)}`}>
+                          <MarkdownDescription value={String(responsibility)} />
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
             </>
           )}
 
@@ -636,7 +674,7 @@ function DetailsModal({ detail, onClose }) {
             </>
           )}
 
-          {type !== "project" && media.length > 0 && (
+          {type !== "project" && type !== "experience" && media.length > 0 && (
             <div className="public-detail-media-section">
               <h3>Documents & media</h3>
               <MediaPreview
@@ -1064,7 +1102,7 @@ function DynamicTimelineView({ timeline }) {
   );
 }
 
-function ExperienceTimelineView({ item, entries = [] }) {
+function ExperienceTimelineView({ item, entries = [], companyWebsite = "", certificateUrl = "" }) {
   const start = parseLocalCalendarDate(item?.startDate);
   const end = item?.currentlyWorking ? new Date() : parseLocalCalendarDate(item?.endDate);
 
@@ -1141,7 +1179,30 @@ function ExperienceTimelineView({ item, entries = [] }) {
     <section className="public-experience-timeline" aria-label="Experience timeline">
       <div className="public-experience-timeline-heading">
         <span>EXPERIENCE TIMELINE</span>
-        <span>{dateRange(item?.startDate, item?.endDate, item?.currentlyWorking)}</span>
+        {(companyWebsite || certificateUrl) && (
+          <div className="public-detail-links">
+            {companyWebsite && (
+              <a
+                className="public-detail-link"
+                href={companyWebsite}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Company Website <ExternalLink size={14} />
+              </a>
+            )}
+            {certificateUrl && (
+              <a
+                className="public-detail-link"
+                href={certificateUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Certificate <ExternalLink size={14} />
+              </a>
+            )}
+          </div>
+        )}
       </div>
       <div className="public-experience-timeline-scroll" role="region" aria-label="Experience milestones" tabIndex={0}>
         <ol className="public-experience-timeline-track">
@@ -1933,7 +1994,7 @@ const resumeUrl = appendCacheVersion(
         <SectionHeading
           eyebrow="02 / PROJECTS"
           title="Selected work"
-          description="Projects published through the admin CMS."
+          description="Real-world applications built with modern technologies."
         />
 
         <div className="public-card-grid">
@@ -2033,8 +2094,8 @@ const resumeUrl = appendCacheVersion(
       >
         <SectionHeading
           eyebrow="03 / EXPERIENCE"
-          title="Where I have learned"
-          description="Professional experience and practical learning published from the admin panel."
+          title="Professional Experience"
+          description="My professional journey, internships, and hands-on experience in software development."
         />
 
         <div className="public-timeline">
@@ -2075,9 +2136,10 @@ const resumeUrl = appendCacheVersion(
                     </h4>
 
                     {item?.description && (
-                      <p className="public-readable-copy">
-                        {item.description}
-                      </p>
+                      <MarkdownDescription
+                        className="public-readable-copy"
+                        value={item.description}
+                      />
                     )}
 
                     <ExperienceTimelineView item={item} entries={timelineEntries} />

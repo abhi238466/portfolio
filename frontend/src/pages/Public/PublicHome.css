@@ -4713,3 +4713,27 @@ html.dark .public-home .public-meta > svg {
     border-radius: 5px;
   }
 }
+/* EXPERIENCE SECTION HEADING - SPACING FIX */
+
+#experience .public-section-heading h2 {
+  font-size: clamp(32px, 3.2vw, 46px);
+  margin: 8px 0 10px;
+}
+
+#experience .public-section-heading p {
+  text-align: left;
+  text-align-last: left;
+  text-justify: auto;
+  line-height: 1.6;
+  max-width: 650px;
+}
+/* EXPERIENCE CARD - DESCRIPTION PARAGRAPH SPACING */
+
+#experience .public-timeline-item .public-markdown-content > p {
+  margin: 0 0 15px;
+  line-height: 1.8;
+}
+
+#experience .public-timeline-item .public-markdown-content > p:last-child {
+  margin-bottom: 0;
+}
