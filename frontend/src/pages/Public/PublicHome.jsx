@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import {
   ArrowDown,
   ArrowRight,
+  Download,
   ExternalLink,
   Mail,
   MapPin,
@@ -1456,19 +1457,23 @@ const resumeUrl = appendCacheVersion(
     const seenSkills = new Set();
 
     collectedSkills.forEach((item) => {
-      const skill =
+      const rawSkill =
         typeof item === "string"
           ? item
           : item?.name || item?.text || item?.title || item?.value || "";
 
-      const displaySkill = String(skill).trim().replace(/\s+/g, " ");
-      if (!displaySkill) return;
+      String(rawSkill)
+        .split(",")
+        .forEach((entry) => {
+          const displaySkill = entry.trim().replace(/\s+/g, " ");
+          if (!displaySkill) return;
 
-      const normalizedSkill = displaySkill.toLowerCase();
-      if (seenSkills.has(normalizedSkill)) return;
+          const normalizedSkill = displaySkill.toLowerCase();
+          if (seenSkills.has(normalizedSkill)) return;
 
-      seenSkills.add(normalizedSkill);
-      uniqueSkills.push(displaySkill);
+          seenSkills.add(normalizedSkill);
+          uniqueSkills.push(displaySkill);
+        });
     });
 
     return uniqueSkills;
@@ -1587,7 +1592,7 @@ const resumeUrl = appendCacheVersion(
                     {hero?.primaryCta?.label ||
                       "View Resume"}
 
-                    <ArrowRight size={18} />
+                   <Download size={18} />
                   </a>
                 )}
 
@@ -1777,8 +1782,8 @@ const resumeUrl = appendCacheVersion(
       >
         <SectionHeading
           eyebrow="01 / SKILLS"
-          title="Tools I work with"
-          description="Technologies collected from published projects, experience and certifications."
+          title="My Technical Toolkit"
+          description="Languages, frameworks, databases and tools I use to turn ideas into working products."
         />
 
         <div className="public-skill-list">
