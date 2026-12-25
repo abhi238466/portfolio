@@ -356,6 +356,78 @@ const renderValue = (value) => {
   return String(value);
 };
 
+/* Render the Markdown formatting saved by the Admin description editor. */
+const renderMarkdownInline = (value, keyPrefix = "markdown") => {
+  const text = String(value ?? "");
+  const pattern = /(\*\*|__)(.+?)\1|<strong\b[^>]*>([\s\S]*?)<\/strong>|<b\b[^>]*>([\s\S]*?)<\/b>/gi;
+  const parts = [];
+  let lastIndex = 0;
+  let match;
+
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index));
+    }
+    parts.push(
+      <strong key={`${keyPrefix}-bold-${match.index}`}>
+        {match[2] ?? match[3] ?? match[4]}
+      </strong>
+    );
+    lastIndex = pattern.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+
+  return parts.length ? parts : text;
+};
+
+function MarkdownDescription({ value, className = "" }) {
+  if (value === null || value === undefined || value === "") return null;
+
+  const lines = String(value).replace(/\r\n?/g, "\n").split("\n");
+  const blocks = [];
+  let paragraph = [];
+
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    blocks.push(
+      <p key={`paragraph-${blocks.length}`}>
+        {paragraph.map((line, index) => (
+          <span key={`line-${index}`}>
+            {index > 0 && " "}
+            {renderMarkdownInline(line, `paragraph-${blocks.length}-${index}`)}
+          </span>
+        ))}
+      </p>
+    );
+    paragraph = [];
+  };
+
+  lines.forEach((line, index) => {
+    const heading = line.match(/^\s*(#{1,6})\s+(.+?)\s*#*\s*$/);
+    if (heading) {
+      flushParagraph();
+      const level = Math.min(heading[1].length, 6);
+      const HeadingTag = `h${level}`;
+      blocks.push(
+        <HeadingTag key={`heading-${index}`}>
+          {renderMarkdownInline(heading[2], `heading-${index}`)}
+        </HeadingTag>
+      );
+    } else if (!line.trim()) {
+      flushParagraph();
+    } else {
+      paragraph.push(line);
+    }
+  });
+
+  flushParagraph();
+
+  return <div className={`public-markdown-content ${className}`.trim()}>{blocks}</div>;
+}
+
 function DetailRow({ label, value }) {
   const formatted = renderValue(value);
 
@@ -364,7 +436,16 @@ function DetailRow({ label, value }) {
   return (
     <div className="public-detail-row">
       <span>{label}</span>
-      <strong className="public-readable-copy public-dynamic-field-value">{formatted}</strong>
+      <strong className="public-readable-copy public-dynamic-field-value">
+        {label === "Status" && formatted ? (
+          <>
+            <span style={{ fontSize: "1.3em", fontWeight: "inherit", lineHeight: 1 }}>
+              {formatted.charAt(0)}
+            </span>
+            {formatted.slice(1)}
+          </>
+        ) : formatted}
+      </strong>
     </div>
   );
 }
@@ -459,9 +540,43 @@ function DetailsModal({ detail, onClose }) {
               <DetailRow label="Role" value={item?.role} />
               <DetailRow label="Technologies" value={item?.technologies} />
               <DetailRow label="Category" value={item?.category || item?.projectType} />
-              <div className="public-detail-description public-readable-copy">
-                {item?.fullDescription || item?.description || item?.shortDescription}
-              </div>
+
+              {(item?.githubUrl || item?.liveDemoUrl || asArray(item?.links).some(visibleItem)) && (
+                <div className="public-detail-links">
+                  {item?.githubUrl && (
+                    <a
+                      className="public-detail-link"
+                      href={item.githubUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      GitHub <ExternalLink size={14} />
+                    </a>
+                  )}
+                  {item?.liveDemoUrl && (
+                    <a
+                      className="public-detail-link"
+                      href={item.liveDemoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Live Demo <ExternalLink size={14} />
+                    </a>
+                  )}
+                  {asArray(item?.links).filter(visibleItem).map((link, index) => (
+                    <a
+                      key={link?._id || link?.id || link?.url || index}
+                      className="public-detail-link"
+                      href={link?.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {link?.label || "Open link"} <ExternalLink size={14} />
+                    </a>
+                  ))}
+                </div>
+              )}
+
               {item?.features && (
                 <DetailRow label="Features" value={item.features} />
               )}
@@ -521,7 +636,7 @@ function DetailsModal({ detail, onClose }) {
             </>
           )}
 
-          {media.length > 0 && (
+          {type !== "project" && media.length > 0 && (
             <div className="public-detail-media-section">
               <h3>Documents & media</h3>
               <MediaPreview
@@ -531,29 +646,21 @@ function DetailsModal({ detail, onClose }) {
             </div>
           )}
 
-          {type === "project" && (
-            <div className="public-detail-links">
-              {item?.githubUrl && (
-                <a href={item.githubUrl} target="_blank" rel="noopener noreferrer">
-                  GitHub <ExternalLink size={14} />
-                </a>
-              )}
-              {item?.liveDemoUrl && (
-                <a href={item.liveDemoUrl} target="_blank" rel="noopener noreferrer">
-                  Live Demo <ExternalLink size={14} />
-                </a>
-              )}
-              {asArray(item?.links).filter(visibleItem).map((link, index) => (
-                <a
-                  key={link?._id || link?.id || link?.url || index}
-                  href={link?.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {link?.label || "Open link"} <ExternalLink size={14} />
-                </a>
-              ))}
+          {type === "project" && media.length > 0 && (
+            <div className="public-detail-media-section">
+              <h3>Documents & media</h3>
+              <MediaPreview
+                items={media}
+                className="public-detail-media"
+              />
             </div>
+          )}
+
+          {type === "project" && (item?.fullDescription || item?.description || item?.shortDescription) && (
+            <MarkdownDescription
+              className="public-detail-description public-readable-copy"
+              value={item?.fullDescription || item?.description || item?.shortDescription}
+            />
           )}
              </div>
       </div>
@@ -1849,7 +1956,14 @@ const resumeUrl = appendCacheVersion(
                     </span>
 
                     <span>
-                      {project?.status || ""}
+                      {project?.status ? (
+                        <>
+                          <span style={{ fontSize: "1.3em", fontWeight: "inherit", lineHeight: 1 }}>
+                            {String(project.status).charAt(0)}
+                          </span>
+                          {String(project.status).slice(1)}
+                        </>
+                      ) : ""}
                     </span>
                   </div>
 
@@ -1885,6 +1999,16 @@ const resumeUrl = appendCacheVersion(
                     >
                       <Eye size={16} /> View details
                     </button>
+                    {project?.liveDemoUrl && (
+                      <a
+                        className="public-view-details-button"
+                        href={project.liveDemoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Live Demo <ExternalLink size={14} />
+                      </a>
+                    )}
                   </div>
 
 

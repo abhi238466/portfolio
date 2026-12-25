@@ -260,6 +260,9 @@ const AdminProjects = () => {
   const imageInputRef =
     useRef(null);
 
+  const fullDescriptionRef =
+    useRef(null);
+
   /*
    * ================================================================
    * STATE
@@ -527,6 +530,53 @@ const AdminProjects = () => {
     );
 
     setDirty(true);
+  };
+
+  /*
+   * ================================================================
+   * FULL DESCRIPTION MARKDOWN TOOLBAR
+   * ================================================================
+   */
+
+  const applyDescriptionFormat = (prefix, suffix = "", block = false) => {
+    const textarea = fullDescriptionRef.current;
+
+    if (!textarea) return;
+
+    const currentValue = form.fullDescription || "";
+    const start = textarea.selectionStart ?? currentValue.length;
+    const end = textarea.selectionEnd ?? currentValue.length;
+    const selectedText = currentValue.slice(start, end);
+    const before = currentValue.slice(0, start);
+    const after = currentValue.slice(end);
+
+    const needsLeadingNewline = block && before.length > 0 && !before.endsWith("\n");
+    const needsTrailingNewline = block && after.length > 0 && !after.startsWith("\n");
+    const insertionPrefix = `${needsLeadingNewline ? "\n" : ""}${prefix}`;
+    const insertionSuffix = `${suffix}${needsTrailingNewline ? "\n" : ""}`;
+    const replacement = selectedText || (block ? "Your text" : "text");
+    const nextValue = `${before}${insertionPrefix}${replacement}${insertionSuffix}${after}`;
+
+    if (nextValue.length > MAX_FULL_DESCRIPTION_LENGTH) {
+      showToast(
+        "warning",
+        `Full description cannot exceed ${MAX_FULL_DESCRIPTION_LENGTH} characters.`
+      );
+      return;
+    }
+
+    setForm((previous) => ({
+      ...previous,
+      fullDescription: nextValue,
+    }));
+    setDirty(true);
+
+    window.requestAnimationFrame(() => {
+      textarea.focus();
+      const selectionStart = before.length + insertionPrefix.length;
+      const selectionEnd = selectionStart + replacement.length;
+      textarea.setSelectionRange(selectionStart, selectionEnd);
+    });
   };
 
   /*
@@ -2555,21 +2605,41 @@ const AdminProjects = () => {
                     Full Description
                   </label>
 
-                  <textarea
-                    id="project-full-description"
-                    name="fullDescription"
-                    value={
-                      form.fullDescription
-                    }
-                    onChange={
-                      handleFieldChange
-                    }
-                    maxLength={
-                      MAX_FULL_DESCRIPTION_LENGTH
-                    }
-                    rows="6"
-                    placeholder="Provide a detailed explanation of the project..."
-                  />
+                  <div className="admin-projects-editor">
+                    <div
+                      className="admin-projects-editor-toolbar"
+                      role="toolbar"
+                      aria-label="Full description formatting"
+                    >
+                      <button type="button" title="Bold" aria-label="Bold" onMouseDown={(event) => event.preventDefault()} onClick={() => applyDescriptionFormat("**", "**")}>B</button>
+                      <button type="button" title="Italic" aria-label="Italic" onMouseDown={(event) => event.preventDefault()} onClick={() => applyDescriptionFormat("*", "*")}>I</button>
+                      <span className="admin-projects-editor-divider" />
+                      <button type="button" title="Heading 1" onMouseDown={(event) => event.preventDefault()} onClick={() => applyDescriptionFormat("# ", "", true)}>H1</button>
+                      <button type="button" title="Heading 2" onMouseDown={(event) => event.preventDefault()} onClick={() => applyDescriptionFormat("## ", "", true)}>H2</button>
+                      <button type="button" title="Heading 3" onMouseDown={(event) => event.preventDefault()} onClick={() => applyDescriptionFormat("### ", "", true)}>H3</button>
+                      <span className="admin-projects-editor-divider" />
+                      <button type="button" title="Bullet list" onMouseDown={(event) => event.preventDefault()} onClick={() => applyDescriptionFormat("- ", "", true)}>• List</button>
+                      <button type="button" title="Numbered list" onMouseDown={(event) => event.preventDefault()} onClick={() => applyDescriptionFormat("1. ", "", true)}>1. List</button>
+                      <button type="button" title="Quote" onMouseDown={(event) => event.preventDefault()} onClick={() => applyDescriptionFormat("> ", "", true)}>❞</button>
+                    </div>
+
+                    <textarea
+                      ref={fullDescriptionRef}
+                      id="project-full-description"
+                      name="fullDescription"
+                      value={
+                        form.fullDescription
+                      }
+                      onChange={
+                        handleFieldChange
+                      }
+                      maxLength={
+                        MAX_FULL_DESCRIPTION_LENGTH
+                      }
+                      rows="8"
+                      placeholder="Write your project description. Select text and use the toolbar to format it..."
+                    />
+                  </div>
 
                   <span className="admin-projects-counter">
                     {
