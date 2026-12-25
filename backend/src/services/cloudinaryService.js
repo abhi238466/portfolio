@@ -1,4 +1,3 @@
-
 const cloudinary = require("../config/cloudinary");
 
 /*
@@ -628,7 +627,7 @@ const uploadEducationDocument = async (
 |--------------------------------------------------------------------------
 |
 | PDF:
-|   raw + authenticated
+|   image + authenticated
 |
 | Image:
 |   image + authenticated
@@ -649,17 +648,23 @@ const uploadCertificationDocument = async (
     "Certification document must be a PDF, JPG, JPEG, PNG, or WEBP file."
   );
 
-  const resourceType =
-    isPdfFile(file)
-      ? "raw"
-      : "image";
+  const isPdf =
+    isPdfFile(file);
 
   /*
-   * RAW PDF assets must keep the file extension
-   * in their Cloudinary public ID.
+   * Store certification PDFs as authenticated image assets.
    *
-   * Keep the existing image upload behaviour unchanged.
+   * Cloudinary raw PDF delivery can return the document as
+   * an attachment, which prevents reliable inline rendering
+   * inside the admin iframe preview.
+   *
+   * Keep image uploads on the same image + authenticated
+   * delivery path and preserve their existing filename
+   * handling.
    */
+
+  const resourceType =
+    "image";
 
   const uploadOptions = {
     folder:
@@ -675,7 +680,7 @@ const uploadCertificationDocument = async (
       false,
   };
 
-  if (isPdfFile(file)) {
+  if (isPdf) {
     const originalName =
       file.originalname ||
       "certification-document.pdf";
@@ -693,7 +698,7 @@ const uploadCertificationDocument = async (
         .slice(2, 8)}`;
 
     uploadOptions.public_id =
-      `${baseName}_${uniqueSuffix}.pdf`;
+      `${baseName}_${uniqueSuffix}`;
 
     uploadOptions.use_filename =
       false;
@@ -718,7 +723,8 @@ const uploadCertificationDocument = async (
     createSignedUrl(
       result.public_id,
       result.resource_type,
-      "authenticated"
+      "authenticated",
+      isPdf ? "pdf" : null
     );
 
   return buildFileResponse(

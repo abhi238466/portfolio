@@ -712,16 +712,6 @@ function DetailsModal({ detail, onClose }) {
               <div className="public-detail-description public-readable-copy">
                 {item?.description}
               </div>
-              {item?.credentialUrl && (
-                <a
-                  className="public-detail-link"
-                  href={item.credentialUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Verify credential <ExternalLink size={14} />
-                </a>
-              )}
             </>
           )}
 
@@ -732,6 +722,83 @@ function DetailsModal({ detail, onClose }) {
                 items={media}
                 className={type === "education" ? "public-detail-media public-education-media" : "public-detail-media"}
               />
+            </div>
+          )}
+
+          {type === "certification" && (
+            <div
+              className="public-certification-verification"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "10px",
+                marginTop: "14px",
+                width: "100%",
+              }}
+            >
+              {item?.credentialUrl ? (
+                <a
+                  className="public-detail-link public-certification-verify-button"
+                  href={item.credentialUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: "7px",
+                    width: "fit-content",
+                    maxWidth: "100%",
+                    minHeight: "36px",
+                    padding: "8px 14px",
+                    flex: "0 1 auto",
+                    whiteSpace: "normal",
+                    textAlign: "center",
+                    boxSizing: "border-box",
+                  }}
+                >
+                  Verify credential <ExternalLink size={14} />
+                </a>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="public-detail-link public-certification-verify-button"
+                    disabled
+                    aria-describedby="public-certification-verification-message"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "7px",
+                      width: "fit-content",
+                      maxWidth: "100%",
+                      minHeight: "36px",
+                      padding: "8px 14px",
+                      flex: "0 1 auto",
+                      whiteSpace: "normal",
+                      textAlign: "center",
+                      boxSizing: "border-box",
+                      cursor: "not-allowed",
+                      opacity: 0.7,
+                    }}
+                  >
+                    Verify credential <ExternalLink size={14} />
+                  </button>
+                  <span
+                    id="public-certification-verification-message"
+                    className="public-education-verification-message"
+                    role="status"
+                    style={{
+                      flex: "1 1 180px",
+                      minWidth: 0,
+                    }}
+                  >
+                    Verification link is not available yet.
+                  </span>
+                </>
+              )}
             </div>
           )}
 
