@@ -1022,16 +1022,28 @@ function DynamicField({ field, item }) {
     const entries = (Array.isArray(value) ? value : value ? [value] : [])
       .map((entry) => typeof entry === "string" ? { url: entry } : entry)
       .filter((entry) => entry?.url || entry?.href);
+
+    // Empty optional URL fields must not appear in the public details.
     if (!entries.length) return null;
+
+    const isCredentialField = /credential|certificate|verification/i.test(label);
+
     return (
       <div className="public-dynamic-field public-dynamic-field-links">
         <span>{label}</span>
         <div className="public-dynamic-field-link-list">
           {entries.map((entry, index) => {
             const href = entry?.url || entry?.href;
+            const buttonLabel = entry?.label || entry?.title || (isCredentialField ? "Show credential" : "Open URL");
             return (
-              <a key={entry?._id || entry?.id || `${href}-${index}`} href={href} target="_blank" rel="noopener noreferrer">
-                {entry?.label || entry?.title || href} <ExternalLink size={14} />
+              <a
+                key={entry?._id || entry?.id || `${href}-${index}`}
+                className="public-view-details-button public-dynamic-link-button"
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {buttonLabel} <ExternalLink size={14} />
               </a>
             );
           })}
@@ -1040,14 +1052,17 @@ function DynamicField({ field, item }) {
     );
   }
 
+  const isMultilineField = ["textarea", "text-area", "multiline", "multiline-text", "multi-line-text", "long-text"].includes(type);
   const formatted = type === "date"
     ? formatTimelineDate(value)
-    : displayDynamicValue(value, field);
+    : isMultilineField && Array.isArray(value)
+      ? value.map((entry) => typeof entry === "object" ? entry?.label || entry?.name || entry?.value || entry?.title || "" : entry).filter(Boolean).join("\n")
+      : displayDynamicValue(value, field);
   if (formatted === null || formatted === "") return null;
   return (
-    <div className="public-dynamic-field">
+    <div className={`public-dynamic-field${isMultilineField ? " public-dynamic-field-multiline" : ""}`}>
       <span>{label}</span>
-      <strong className="public-readable-copy">{formatted}</strong>
+      <strong className="public-readable-copy" style={isMultilineField ? { whiteSpace: "pre-line", display: "block" } : undefined}>{formatted}</strong>
     </div>
   );
 }
@@ -1344,6 +1359,59 @@ function ExperienceTimelineView({ item, entries = [], companyWebsite = "", certi
 }
 
 function DynamicSectionBlock({ section }) {
+  const [selectedItem, setSelectedItem] = useState(null);
+
+  useEffect(() => {
+    if (!selectedItem) return undefined;
+
+    const scrollY = window.scrollY || window.pageYOffset || 0;
+    const body = document.body;
+    const html = document.documentElement;
+    const previousBodyStyles = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+      touchAction: body.style.touchAction,
+    };
+    const previousHtmlStyles = {
+      overflow: html.style.overflow,
+      overscrollBehavior: html.style.overscrollBehavior,
+    };
+
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+    body.style.touchAction = "none";
+    html.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setSelectedItem(null);
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      body.style.position = previousBodyStyles.position;
+      body.style.top = previousBodyStyles.top;
+      body.style.left = previousBodyStyles.left;
+      body.style.right = previousBodyStyles.right;
+      body.style.width = previousBodyStyles.width;
+      body.style.overflow = previousBodyStyles.overflow;
+      body.style.touchAction = previousBodyStyles.touchAction;
+      html.style.overflow = previousHtmlStyles.overflow;
+      html.style.overscrollBehavior = previousHtmlStyles.overscrollBehavior;
+      window.removeEventListener("keydown", handleKeyDown);
+      window.scrollTo(0, scrollY);
+    };
+  }, [selectedItem]);
+
   const items = asArray(section?.items)
     .filter(visibleItem)
     .sort((a, b) => toNumber(a?.displayOrder) - toNumber(b?.displayOrder));
@@ -1353,6 +1421,33 @@ function DynamicSectionBlock({ section }) {
 
   if (!items.length) return null;
 
+  const getItemFields = (item) => fields.filter((field) => {
+    const value = getDynamicValue(item, field);
+    const type = String(field?.type || "").toLowerCase();
+
+    if (["single-link", "multiple-links", "url", "link"].includes(type)) {
+      const entries = (Array.isArray(value) ? value : value ? [value] : [])
+        .map((entry) => typeof entry === "string" ? { url: entry } : entry)
+        .filter((entry) => entry?.url || entry?.href);
+      return entries.length > 0;
+    }
+
+    if (["single-image", "multiple-images", "image", "file", "document", "media", "single-file", "multiple-files", "single-document", "multiple-documents"].includes(type)) {
+      return getDynamicFieldMedia(value, field).length > 0;
+    }
+
+    return value !== "" && value !== null && value !== undefined &&
+      (Array.isArray(value) ? value.length > 0 : true);
+  });
+
+  const getItemLinks = (item) =>
+    asArray(item?.links).filter((entry) => visibleItem(entry) && !entry?.fieldKey);
+
+  const getItemMedia = (item) =>
+    asArray(item?.media).filter((entry) => entry && !entry?.fieldKey && getDocumentUrl(entry));
+
+  const closeDetails = () => setSelectedItem(null);
+
   return (
     <section className="public-dynamic-group" data-section-id={section?._id || section?.id || section?.slug}>
       <SectionHeading
@@ -1360,14 +1455,18 @@ function DynamicSectionBlock({ section }) {
         title={section?.title || "More"}
         description={section?.subtitle || section?.description}
       />
+
       <div className="public-card-grid public-dynamic-grid">
         {items.map((item, index) => {
-          const links = asArray(item?.links).filter((entry) => visibleItem(entry) && !entry?.fieldKey);
-          const media = asArray(item?.media).filter((entry) => entry && !entry?.fieldKey && getDocumentUrl(entry));
-          const hasFields = fields.some((field) => {
-            const value = getDynamicValue(item, field);
-            return value !== "" && value !== null && value !== undefined && (Array.isArray(value) ? value.length > 0 : true);
-          });
+          const itemFields = getItemFields(item);
+          const previewFields = itemFields.slice(0, 2);
+          const links = getItemLinks(item);
+          const media = getItemMedia(item);
+          const hasDetails = Boolean(
+            item?.description || item?.longDescription || itemFields.length ||
+            getDynamicTimelineModel(item?.timeline) || media.length || links.length
+          );
+
           return (
             <article className="public-panel public-dynamic-card" key={item?._id || item?.id || `${section?.slug || "section"}-${index}`}>
               {(item?.subtitle || item?.title || item?.name) && (
@@ -1376,36 +1475,105 @@ function DynamicSectionBlock({ section }) {
                   {(item?.title || item?.name) && <h3>{item?.title || item?.name}</h3>}
                 </header>
               )}
-              {item?.description && <p className="public-readable-copy public-dynamic-description">{item.description}</p>}
 
-              {hasFields && (
-                <div className="public-dynamic-fields">
-                  {fields.map((field) => <DynamicField key={field?._id || field?.key} field={field} item={item} />)}
+              {(item?.shortDescription || item?.description) && (
+                <p className="public-readable-copy public-dynamic-description">
+                  {item?.shortDescription || item?.description}
+                </p>
+              )}
+
+              {previewFields.length > 0 && (
+                <div className="public-dynamic-fields public-dynamic-preview-fields">
+                  {previewFields.map((field) => (
+                    <DynamicField key={field?._id || field?.key} field={field} item={item} />
+                  ))}
                 </div>
               )}
 
-              <DynamicTimelineView timeline={item?.timeline} />
-
-              {media.length > 0 && (
-                <div className="public-dynamic-field public-dynamic-field-media">
-                  <span>Documents & media</span>
-                  <MediaPreview items={media} className="public-dynamic-media" />
-                </div>
-              )}
-
-              {links.length > 0 && (
-                <div className="public-card-actions public-dynamic-links">
-                  {links.map((link, linkIndex) => {
-                    const href = link?.url || link?.href;
-                    if (!href) return null;
-                    return <a key={link?._id || link?.id || `${href}-${linkIndex}`} href={href} target="_blank" rel="noopener noreferrer">{link?.label || link?.title || "Open link"} <ExternalLink size={14} /></a>;
-                  })}
+              {hasDetails && (
+                <div className="public-card-actions public-dynamic-card-actions">
+                  <button
+                    type="button"
+                    className="public-view-details-button"
+                    onClick={() => setSelectedItem(item)}
+                    aria-label={`View details of ${item?.title || item?.name || section?.title || "item"}`}
+                  >
+                    <Eye size={16} /> View Details
+                  </button>
                 </div>
               )}
             </article>
           );
         })}
       </div>
+
+      {selectedItem && createPortal(
+        <div
+          className="public-dynamic-detail-backdrop"
+          role="presentation"
+          onClick={closeDetails}
+        >
+          <div
+            className="public-dynamic-detail-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="public-dynamic-detail-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="public-dynamic-detail-header">
+              <div>
+                <span className="public-section-eyebrow">{section?.title || "PORTFOLIO DETAILS"}</span>
+                <h2 id="public-dynamic-detail-title">{selectedItem?.title || selectedItem?.name || "Details"}</h2>
+                {selectedItem?.subtitle && <p>{selectedItem.subtitle}</p>}
+              </div>
+              <button type="button" className="public-dynamic-detail-close" onClick={closeDetails} aria-label="Close details">
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="public-dynamic-detail-content">
+              {(selectedItem?.longDescription || selectedItem?.description || selectedItem?.shortDescription) && (
+                <MarkdownDescription
+                  className="public-detail-description public-readable-copy"
+                  value={selectedItem?.longDescription || selectedItem?.description || selectedItem?.shortDescription}
+                />
+              )}
+
+              {getItemFields(selectedItem).length > 0 && (
+                <div className="public-dynamic-fields public-dynamic-full-fields">
+                  {getItemFields(selectedItem).map((field) => (
+                    <DynamicField key={field?._id || field?.key} field={field} item={selectedItem} />
+                  ))}
+                </div>
+              )}
+
+              <DynamicTimelineView timeline={selectedItem?.timeline} />
+
+              {getItemMedia(selectedItem).length > 0 && (
+                <div className="public-detail-media-section">
+                  <h3>Documents & media</h3>
+                  <MediaPreview items={getItemMedia(selectedItem)} className="public-detail-media public-dynamic-media" />
+                </div>
+              )}
+
+              {getItemLinks(selectedItem).length > 0 && (
+                <div className="public-detail-links public-dynamic-detail-links">
+                  {getItemLinks(selectedItem).map((link, linkIndex) => {
+                    const href = link?.url || link?.href;
+                    if (!href) return null;
+                    return (
+                      <a key={link?._id || link?.id || `${href}-${linkIndex}`} className="public-detail-link" href={href} target="_blank" rel="noopener noreferrer">
+                        {link?.label || link?.title || "Open link"} <ExternalLink size={14} />
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </section>
   );
 }
@@ -2402,8 +2570,9 @@ const resumeUrl = appendCacheVersion(
       >
         <SectionHeading
           eyebrow="05 / CERTIFICATIONS"
-          title="Continuous learning"
-          description="Certificates published and marked visible by the administrator."
+          title="Professional Certifications"
+          description=
+"Professional certifications showcasing my skills and expertise."
         />
 
         <div className="public-card-grid">
@@ -2487,7 +2656,7 @@ const resumeUrl = appendCacheVersion(
 
       {publicDynamicSections.length > 0 && (
         <section id="dynamic" className="public-section public-dynamic-root">
-          <SectionHeading eyebrow="06 / DYNAMIC" title="Dynamic" description="Courses, achievements, awards and other sections published from the admin panel." />
+          <SectionHeading eyebrow="06 / ADDITIONAL HIGHLIGHTS" title="Beyond the Resume" description="A space for my additional learning, achievements and experiences across different fields." />
           <div className="public-dynamic-groups">
             {publicDynamicSections.map((section) => (
               <DynamicSectionBlock key={section?._id || section?.id || section?.slug} section={section} />
