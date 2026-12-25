@@ -536,7 +536,7 @@ function Navbar({
                 opacity: 0,
               }}
               transition={{
-                duration: 0.25,
+                duration: 0.18,
               }}
               onClick={() =>
                 setIsMenuOpen(false)
@@ -568,7 +568,7 @@ function Navbar({
                 scale: 0.98,
               }}
               transition={{
-                duration: 0.3,
+                duration: 0.2,
                 ease: [
                   0.22,
                   1,
@@ -622,8 +622,8 @@ function Navbar({
                         }}
                         transition={{
                           delay:
-                            0.04 * index,
-                          duration: 0.25,
+                            0.015 * index,
+                          duration: 0.18,
                         }}
                       >
                         <span className="navbar-mobile-link-number">

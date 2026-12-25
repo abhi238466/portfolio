@@ -1373,3 +1373,22 @@ html.dark .navbar-mobile-panel {
     animation: none;
   }
 }
+
+/* =========================================================
+   MOBILE MENU BACKGROUND ISOLATION
+   Keeps the open menu above the page without changing desktop.
+   ========================================================= */
+
+@media (max-width: 800px) {
+  .navbar-mobile-backdrop {
+    z-index: 1001;
+  }
+
+  .navbar-mobile-panel {
+    z-index: 1002;
+  }
+
+  .navbar {
+    z-index: 1003;
+  }
+}

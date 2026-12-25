@@ -1888,57 +1888,43 @@ const resumeUrl = appendCacheVersion(
 
   /* -------------------------------------------------------
      SKILLS
+     Skills are sourced ONLY from Hero Animated Professional Titles.
+     Keep each CMS entry together and remove duplicate skills.
   ------------------------------------------------------- */
 
   const skills = useMemo(() => {
-    const collectedSkills = [
-      ...asArray(profile?.skills),
-      ...asArray(hero?.animatedTitles)
-        .filter((item) => item?.visible !== false)
-        .map((item) => item?.text),
-      ...publicProjects.flatMap((item) => asArray(item?.technologies)),
-      ...publicExperiences.flatMap((item) => [
-        ...asArray(item?.technologies),
-        ...asArray(item?.skills),
-      ]),
-      ...publicCertifications.flatMap((item) => [
-        ...asArray(item?.technologies),
-        ...asArray(item?.skills),
-      ]),
-    ];
-
     const uniqueSkills = [];
     const seenSkills = new Set();
 
-    collectedSkills.forEach((item) => {
-      const skill =
-        typeof item === "string"
-          ? item
-          : item?.name || item?.text || item?.title || item?.value || "";
+    asArray(hero?.animatedTitles)
+      .filter((item) => item?.visible !== false)
+      .forEach((item) => {
+        const skillGroup =
+          typeof item === "string"
+            ? item
+            : item?.text || "";
 
-      const skillParts = String(skill)
-        .split(",")
-        .map((part) => part.trim().replace(/\\s+/g, " "))
-        .filter(Boolean);
+        const groupSkills = String(skillGroup)
+          .split(",")
+          .map((part) => part.trim().replace(/\s+/g, " "))
+          .filter(Boolean);
 
-      const uniqueParts = [];
+        const remainingSkills = groupSkills.filter((skill) => {
+          const normalizedSkill = skill.toLowerCase();
 
-      skillParts.forEach((part) => {
-        const normalizedSkill = part.toLowerCase();
+          if (seenSkills.has(normalizedSkill)) return false;
 
-        if (seenSkills.has(normalizedSkill)) return;
+          seenSkills.add(normalizedSkill);
+          return true;
+        });
 
-        seenSkills.add(normalizedSkill);
-        uniqueParts.push(part);
+        if (remainingSkills.length) {
+          uniqueSkills.push(remainingSkills.join(", "));
+        }
       });
 
-      if (uniqueParts.length) {
-        uniqueSkills.push(uniqueParts.join(", "));
-      }
-    });
-
     return uniqueSkills;
-  }, [profile?.skills, hero?.animatedTitles, publicProjects, publicExperiences, publicCertifications]);
+  }, [hero?.animatedTitles]);
 
   /* =======================================================
      JSX
@@ -2477,7 +2463,6 @@ const resumeUrl = appendCacheVersion(
         <SectionHeading
           eyebrow="04 / EDUCATION"
           title="Academic journey"
-          description="Education records marked visible in the admin CMS."
         />
 
         <div className="public-card-grid">
