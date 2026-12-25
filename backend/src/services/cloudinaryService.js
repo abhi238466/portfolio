@@ -557,7 +557,7 @@ const uploadExperienceDocument = async (
 | - Other academic documents
 |
 | PDF:
-|   raw + authenticated
+|   image + authenticated
 |
 | Image:
 |   image + authenticated
@@ -578,32 +578,74 @@ const uploadEducationDocument = async (
     "Education document must be a PDF, JPG, JPEG, PNG, or WEBP file."
   );
 
+  const isPdf =
+    isPdfFile(file);
+
+  /*
+   * Store education PDFs as authenticated image assets.
+   *
+   * Cloudinary raw PDF delivery can return the document as
+   * an attachment, which prevents reliable inline rendering
+   * inside the admin iframe preview.
+   *
+   * Keep image uploads on the same image + authenticated
+   * delivery path and preserve their existing filename
+   * handling.
+   */
+
   const resourceType =
-    isPdfFile(file)
-      ? "raw"
-      : "image";
+    "image";
+
+  const uploadOptions = {
+    folder:
+      EDUCATION_FOLDER,
+
+    resource_type:
+      resourceType,
+
+    type:
+      "authenticated",
+
+    overwrite:
+      false,
+  };
+
+  if (isPdf) {
+    const originalName =
+      file.originalname ||
+      "education-document.pdf";
+
+    const baseName =
+      originalName
+        .replace(/\.[^.]+$/, "")
+        .replace(/[^a-zA-Z0-9_-]/g, "_")
+        .replace(/^_+|_+$/g, "") ||
+      "education-document";
+
+    const uniqueSuffix =
+      `${Date.now()}_${Math.random()
+        .toString(36)
+        .slice(2, 8)}`;
+
+    uploadOptions.public_id =
+      `${baseName}_${uniqueSuffix}`;
+
+    uploadOptions.use_filename =
+      false;
+
+    uploadOptions.unique_filename =
+      false;
+  } else {
+    uploadOptions.use_filename =
+      true;
+
+    uploadOptions.unique_filename =
+      true;
+  }
 
   const result = await uploadBuffer(
     file,
-    {
-      folder:
-        EDUCATION_FOLDER,
-
-      resource_type:
-        resourceType,
-
-      type:
-        "authenticated",
-
-      use_filename:
-        true,
-
-      unique_filename:
-        true,
-
-      overwrite:
-        false,
-    },
+    uploadOptions,
     "Cloudinary education document upload returned no result."
   );
 
@@ -611,7 +653,8 @@ const uploadEducationDocument = async (
     createSignedUrl(
       result.public_id,
       result.resource_type,
-      "authenticated"
+      "authenticated",
+      isPdf ? "pdf" : null
     );
 
   return buildFileResponse(

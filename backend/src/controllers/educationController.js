@@ -513,17 +513,21 @@ const getEducationDocumentController =
           req.params.documentId
         );
 
+            const isPdfDocument =
+        document.mimeType === "application/pdf";
+
+      const publicIdHasPdfExtension =
+        typeof document.publicId === "string" &&
+        /\.pdf$/i.test(document.publicId);
+
       const signedUrl =
         generateSignedEducationDocumentUrl(
           document.publicId,
-          document.resourceType ||
-            "raw",
-          document.mimeType ===
-            "application/pdf"
+          document.resourceType || "raw",
+          isPdfDocument && !publicIdHasPdfExtension
             ? "pdf"
             : null
         );
-
       return sendSuccess(
         res,
         200,
