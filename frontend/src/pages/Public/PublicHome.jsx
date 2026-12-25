@@ -1233,58 +1233,29 @@ function PublicHome({
 
   const headline = profile?.headline || "";
 
+  const description =
+    hero?.description ||
+    profile?.shortBio ||
+    "";
+
   /*
-   * Hero main headline is intentionally not consumed here.
-   * The public role animation uses visible Hero animated titles.
-   * Profile headline remains a fallback only when no Hero titles exist.
+   * The complete animated headline comes only from the Profile API.
+   * Keep separators and every role in the same string so the complete
+   * headline is typed first, held on screen, and erased only afterwards.
+   * Hero.animatedTitles is intentionally not used for this animation.
    */
-  const heroAnimatedTitles = useMemo(() => {
-    const titles = asArray(hero?.animatedTitles)
-      .filter(
-        (item) =>
-          item &&
-          item.visible !== false &&
-          String(item.text || "").trim()
-      )
-      .sort(
-        (a, b) =>
-          toNumber(a?.displayOrder) -
-          toNumber(b?.displayOrder)
-      )
-      .map((item) => String(item.text).trim());
-
-    return [...new Set(titles)];
-  }, [hero?.animatedTitles]);
-
-  const animatedTitles = useMemo(
-    () =>
-      heroAnimatedTitles.length
-        ? heroAnimatedTitles
-        : String(headline || "").trim()
-          ? [String(headline).trim()]
-          : [],
-    [heroAnimatedTitles, headline]
-  );
-
-  const animatedHeadline = animatedTitles.join(" | ");
-
-  // Hero description is used as the short availability/status line,
-  // not repeated as an introduction below the animated titles.
-  const heroStatus =
-    String(hero?.description || "").trim() ||
-    "Available for meaningful opportunities";
+  const animatedHeadline = String(headline || "").trim();
 
   useEffect(() => {
     let cancelled = false;
     let timer;
     let characterIndex = 0;
-    let titleIndex = 0;
 
     const clearTimer = () => {
       if (timer) window.clearTimeout(timer);
     };
 
-    if (!animatedTitles.length) {
+    if (!animatedHeadline) {
       setTypedRole("");
       return undefined;
     }
@@ -1294,7 +1265,7 @@ function PublicHome({
     )?.matches;
 
     if (prefersReducedMotion) {
-      setTypedRole(animatedTitles[0]);
+      setTypedRole(animatedHeadline);
       return undefined;
     }
 
@@ -1303,32 +1274,30 @@ function PublicHome({
     const typeNext = () => {
       if (cancelled) return;
 
-      const currentTitle = animatedTitles[titleIndex];
       characterIndex += 1;
-      setTypedRole(currentTitle.slice(0, characterIndex));
+      setTypedRole(animatedHeadline.slice(0, characterIndex));
 
-      if (characterIndex < currentTitle.length) {
+      if (characterIndex < animatedHeadline.length) {
         timer = window.setTimeout(typeNext, 65);
         return;
       }
 
+      // Keep the entire completed headline visible before deleting it.
       timer = window.setTimeout(deleteNext, 1800);
     };
 
     const deleteNext = () => {
       if (cancelled) return;
 
-      const currentTitle = animatedTitles[titleIndex];
       characterIndex = Math.max(0, characterIndex - 1);
-      setTypedRole(currentTitle.slice(0, characterIndex));
+      setTypedRole(animatedHeadline.slice(0, characterIndex));
 
       if (characterIndex > 0) {
         timer = window.setTimeout(deleteNext, 32);
         return;
       }
 
-      titleIndex = (titleIndex + 1) % animatedTitles.length;
-
+      // Small pause before typing the same complete Profile headline again.
       timer = window.setTimeout(() => {
         characterIndex = 0;
         typeNext();
@@ -1341,7 +1310,7 @@ function PublicHome({
       cancelled = true;
       clearTimer();
     };
-  }, [animatedTitles]);
+  }, [animatedHeadline]);
 
   const profilePhoto =
     profile?.profilePhoto?.url ||
@@ -1468,24 +1437,15 @@ const resumeUrl = appendCacheVersion(
 
   const skills = useMemo(() => {
     const collectedSkills = [
-      // Skills entered directly in Profile, when provided by the API.
       ...asArray(profile?.skills),
-
-      // Visible Hero animated titles.
-      ...heroAnimatedTitles,
-
-      // Technologies used in public projects.
-      ...publicProjects.flatMap((item) =>
-        asArray(item?.technologies)
-      ),
-
-      // Technologies and skills from public experience records.
+      ...asArray(hero?.animatedTitles)
+        .filter((item) => item?.visible !== false)
+        .map((item) => item?.text),
+      ...publicProjects.flatMap((item) => asArray(item?.technologies)),
       ...publicExperiences.flatMap((item) => [
         ...asArray(item?.technologies),
         ...asArray(item?.skills),
       ]),
-
-      // Technologies and skills from public certifications.
       ...publicCertifications.flatMap((item) => [
         ...asArray(item?.technologies),
         ...asArray(item?.skills),
@@ -1498,33 +1458,21 @@ const resumeUrl = appendCacheVersion(
     collectedSkills.forEach((item) => {
       const skill =
         typeof item === "string"
-          ? item.trim()
-          : typeof item?.name === "string"
-            ? item.name.trim()
-            : typeof item?.text === "string"
-              ? item.text.trim()
-              : "";
+          ? item
+          : item?.name || item?.text || item?.title || item?.value || "";
 
-      if (!skill) return;
+      const displaySkill = String(skill).trim().replace(/\s+/g, " ");
+      if (!displaySkill) return;
 
-      const normalizedSkill = skill
-        .replace(/\s+/g, " ")
-        .toLowerCase();
-
+      const normalizedSkill = displaySkill.toLowerCase();
       if (seenSkills.has(normalizedSkill)) return;
 
       seenSkills.add(normalizedSkill);
-      uniqueSkills.push(skill);
+      uniqueSkills.push(displaySkill);
     });
 
     return uniqueSkills;
-  }, [
-    profile?.skills,
-    heroAnimatedTitles,
-    publicProjects,
-    publicExperiences,
-    publicCertifications,
-  ]);
+  }, [profile?.skills, hero?.animatedTitles, publicProjects, publicExperiences, publicCertifications]);
 
   /* =======================================================
      JSX
@@ -1594,7 +1542,8 @@ const resumeUrl = appendCacheVersion(
             <div className="public-home-status">
               <span />
 
-              {heroStatus}
+              Available for meaningful
+              opportunities
             </div>
 
             <p className="public-home-kicker">
@@ -1605,7 +1554,7 @@ const resumeUrl = appendCacheVersion(
               {name || "Your Name"}
             </h1>
 
-            {animatedTitles.length > 0 && (
+            {animatedHeadline && (
               <div
                 className="public-home-role public-readable-copy"
                 aria-label={animatedHeadline}
@@ -1618,6 +1567,11 @@ const resumeUrl = appendCacheVersion(
               </div>
             )}
 
+            {description && (
+              <p className="public-home-description public-readable-copy">
+                {description}
+              </p>
+            )}
 
 
 
