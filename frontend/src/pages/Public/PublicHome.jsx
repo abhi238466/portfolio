@@ -94,6 +94,47 @@ const getDocumentUrl = (document) => {
   );
 };
 
+const getDocumentCacheVersion = (document) => {
+  if (!document || typeof document !== "object") return "";
+
+  return (
+    document.cacheVersion ||
+    document.version ||
+    document.updatedAt ||
+    document.uploadedAt ||
+    document.createdAt ||
+    document.publicId ||
+    document._id ||
+    document.id ||
+    ""
+  );
+};
+
+const appendCacheVersion = (url, version) => {
+  if (!url || !version) return url;
+
+  const value = String(url);
+
+  // Preserve temporary and authenticated URLs whose query parameters
+  // may be part of their access signature.
+  if (
+    /^(blob:|data:)/i.test(value) ||
+    /[?&](signature|token|auth_token|expires)=/i.test(value)
+  ) {
+    return value;
+  }
+
+  const separator = value.includes("?") ? "&" : "?";
+  return `${value}${separator}v=${encodeURIComponent(String(version))}`;
+};
+
+const getVersionedDocumentUrl = (document) => {
+  const url = getDocumentUrl(document);
+  const version = getDocumentCacheVersion(document);
+
+  return appendCacheVersion(url, version);
+};
+
 const getDocumentType = (document) => {
   const mimeType = String(
     document?.mimeType ||
@@ -249,7 +290,7 @@ function MediaPreview({
   return (
     <div className={className}>
       {media.map((item, index) => {
-        const url = getDocumentUrl(item);
+        const url = getVersionedDocumentUrl(item);
         const label =
           item?.originalName ||
           item?.name ||
@@ -1304,7 +1345,7 @@ function PublicHome({
   const emailUrl =
     getGmailComposeUrl(emailAddress);
 
-const resumeUrl =
+const rawResumeUrl =
   publicResumeUrl ||
   hero?.primaryCta?.url ||
   profile?.resume?.secure_url ||
@@ -1314,6 +1355,25 @@ const resumeUrl =
   profile?.resumeUrl?.secure_url ||
   profile?.resumeUrl?.secureUrl ||
   "";
+
+const resumeVersion =
+  profile?.resume?.cacheVersion ||
+  profile?.resume?.version ||
+  profile?.resume?.updatedAt ||
+  profile?.resume?.uploadedAt ||
+  profile?.resume?.createdAt ||
+  profile?.resume?.publicId ||
+  profile?.resume?.secure_url ||
+  profile?.resume?.secureUrl ||
+  profile?.resume?.url ||
+  profile?.updatedAt ||
+  profile?.updated_at ||
+  "";
+
+const resumeUrl = appendCacheVersion(
+  rawResumeUrl,
+  resumeVersion
+);
 
   const contactUrl =
     hero?.secondaryCta?.url ||

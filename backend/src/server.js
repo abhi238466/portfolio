@@ -213,41 +213,26 @@ app.use(cookieParser());
 | RESPONSE CACHE POLICY
 |--------------------------------------------------------------------------
 |
-| Public GET endpoints contain portfolio content intended for visitors.
-| A short shared-cache window can reduce repeated origin/database reads
-| when a CDN or reverse proxy in front of the API honours Cache-Control.
+| Portfolio API responses must always be fetched fresh.
+| Admin changes should become visible without waiting for
+| browser, CDN or reverse-proxy cache expiration.
 |
-| Admin endpoints and health checks must never be cached.
-| Browser caches must revalidate public data before reusing it.
+| API responses are never cached. Static assets are not affected
+| because this policy applies only to /api/ routes.
 |
 */
 
 app.use((req, res, next) => {
-  const isReadRequest =
-    req.method === "GET" || req.method === "HEAD";
-
   const requestPath = req.path || "";
-
-  const isAdminRequest =
-    requestPath.startsWith("/api/admin/") ||
-    requestPath.includes("/admin/");
-
-  const isHealthRequest =
-    requestPath === "/api/health";
-
-  if (!isReadRequest || isAdminRequest || isHealthRequest) {
-    res.setHeader("Cache-Control", "no-store");
-    res.setHeader("Pragma", "no-cache");
-    res.setHeader("Expires", "0");
-    return next();
-  }
 
   if (requestPath.startsWith("/api/")) {
     res.setHeader(
       "Cache-Control",
-      "public, max-age=0, s-maxage=15, stale-while-revalidate=30"
+      "private, no-store, no-cache, must-revalidate, max-age=0"
     );
-    res.setHeader("Vary", "Origin, Accept-Encoding");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    res.setHeader("Surrogate-Control", "no-store");
   }
 
   return next();

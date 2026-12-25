@@ -463,6 +463,8 @@ function AdminLogin() {
           <form
             className="admin-login-form"
             onSubmit={handleSubmit}
+            method="post"
+            autoComplete="on"
             noValidate
           >
             {/* =================================================

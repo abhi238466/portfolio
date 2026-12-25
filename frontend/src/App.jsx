@@ -212,6 +212,13 @@ function PublicPortfolio() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  /*
+   * A fresh version is generated once per page load.
+   * This gives the public resume URL a new address after refresh,
+   * preventing mobile browsers from reusing an older cached PDF.
+   */
+  const [resumeCacheVersion] = useState(() => Date.now());
+
   useEffect(() => {
     let isMounted = true;
     const abortController = new AbortController();
@@ -220,9 +227,20 @@ function PublicPortfolio() {
       const response = await fetch(
         `${API_BASE_URL}${endpoint}`,
         {
+          method: "GET",
           signal: abortController.signal,
+
+          /*
+           * Public portfolio data must always be requested fresh.
+           * This prevents the browser from reusing an older API
+           * response after content is updated from the Admin CMS.
+           */
+          cache: "no-store",
+
           headers: {
             Accept: "application/json",
+            "Cache-Control": "no-cache",
+            Pragma: "no-cache",
           },
         }
       );
@@ -488,7 +506,7 @@ function PublicPortfolio() {
   certifications={certifications}
   dynamicSections={dynamicSections}
   socialLinks={socialLinks}
-  publicResumeUrl={`${API_BASE_URL.replace(/\/$/, "")}/api/profile/resume`}
+  publicResumeUrl={`${API_BASE_URL.replace(/\/$/, "")}/api/profile/resume?v=${resumeCacheVersion}`}
 />
     </main>
   </div>

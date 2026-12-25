@@ -17,6 +17,40 @@ const streamResume = async (
   errorCode,
   logMessage
 ) => {
+  /*
+   * Prevent browsers, CDNs and reverse proxies from
+   * reusing an older resume response.
+   */
+  res.setHeader(
+    "Cache-Control",
+    `${cacheControl}, no-cache, must-revalidate, max-age=0`
+  );
+
+  res.setHeader(
+    "Pragma",
+    "no-cache"
+  );
+
+  res.setHeader(
+    "Expires",
+    "0"
+  );
+
+  res.setHeader(
+    "Surrogate-Control",
+    "no-store"
+  );
+
+  res.setHeader(
+    "Vary",
+    "Authorization, Cookie"
+  );
+
+  res.setHeader(
+    "X-Content-Type-Options",
+    "nosniff"
+  );
+
   const signedUrl = generateSignedResumeUrl(
     profile.resume.publicId
   );
@@ -34,11 +68,6 @@ const streamResume = async (
   res.setHeader(
     "Content-Disposition",
     'inline; filename="resume.pdf"'
-  );
-
-  res.setHeader(
-    "Cache-Control",
-    cacheControl
   );
 
   response.data.on("error", (streamError) => {

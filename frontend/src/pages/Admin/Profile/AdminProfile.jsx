@@ -711,35 +711,139 @@ useEffect(() => {
   |--------------------------------------------------------------------------
   */
 
-  const handleOpenResume = () => {
+  const handleOpenResume = async () => {
     if (!resume) {
       return;
     }
 
+    // Preview a newly selected PDF before uploading it.
     if (resume instanceof File) {
       const previewUrl =
         URL.createObjectURL(resume);
 
-      window.open(
+      const previewWindow = window.open(
         previewUrl,
-        "_blank",
-        "noopener,noreferrer"
+        "_blank"
       );
 
+      if (!previewWindow) {
+        URL.revokeObjectURL(previewUrl);
+
+        setStatus({
+          type: "warning",
+          message:
+            "⚠️ Please allow pop-ups to preview the resume.",
+        });
+
+        return;
+      }
+
       window.setTimeout(() => {
-        URL.revokeObjectURL(
-          previewUrl
-        );
-      }, 60 * 1000);
+        URL.revokeObjectURL(previewUrl);
+      }, 5 * 60 * 1000);
 
       return;
     }
 
-    window.open(
-      `${API_BASE_URL}/api/admin/profile/resume`,
-      "_blank",
-      "noopener,noreferrer"
+    // Open a blank tab synchronously so the browser does not block it.
+    const previewWindow = window.open(
+      "about:blank",
+      "_blank"
     );
+
+    if (!previewWindow) {
+      setStatus({
+        type: "warning",
+        message:
+          "⚠️ Please allow pop-ups to preview the resume.",
+      });
+
+      return;
+    }
+
+    try {
+      setStatus({
+        type: "loading",
+        message:
+          "⏳ Preparing resume preview...",
+      });
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/admin/profile/resume?preview=${Date.now()}`,
+        {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: {
+            "Cache-Control": "no-cache",
+            Pragma: "no-cache",
+          },
+        }
+      );
+
+      if (!response.ok) {
+        if (
+          response.status === 401 ||
+          response.status === 403
+        ) {
+          previewWindow.close();
+          navigate(
+            "/admin/login?auth=required",
+            { replace: true }
+          );
+          return;
+        }
+
+        throw new Error(
+          "Unable to load the current resume. Please try again."
+        );
+      }
+
+      const pdfBlob = await response.blob();
+
+      if (
+        !pdfBlob.size ||
+        (
+          pdfBlob.type &&
+          !pdfBlob.type.toLowerCase().includes("pdf")
+        )
+      ) {
+        throw new Error(
+          "The server did not return a valid PDF file."
+        );
+      }
+
+      const previewUrl =
+        URL.createObjectURL(pdfBlob);
+
+      previewWindow.location.replace(
+        previewUrl
+      );
+
+      window.setTimeout(() => {
+        URL.revokeObjectURL(previewUrl);
+      }, 5 * 60 * 1000);
+
+      setStatus({
+        type: "success",
+        message:
+          "📄 Current resume preview opened successfully.",
+      });
+    } catch (error) {
+      previewWindow.close();
+
+      console.error(
+        "Resume preview error:",
+        error
+      );
+
+      setStatus({
+        type: "error",
+        message:
+          error.message ||
+          "Failed to open resume preview.",
+      });
+    }
   };
 
   /*
