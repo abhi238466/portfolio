@@ -1457,23 +1457,30 @@ const resumeUrl = appendCacheVersion(
     const seenSkills = new Set();
 
     collectedSkills.forEach((item) => {
-      const rawSkill =
+      const skill =
         typeof item === "string"
           ? item
           : item?.name || item?.text || item?.title || item?.value || "";
 
-      String(rawSkill)
+      const skillParts = String(skill)
         .split(",")
-        .forEach((entry) => {
-          const displaySkill = entry.trim().replace(/\s+/g, " ");
-          if (!displaySkill) return;
+        .map((part) => part.trim().replace(/\\s+/g, " "))
+        .filter(Boolean);
 
-          const normalizedSkill = displaySkill.toLowerCase();
-          if (seenSkills.has(normalizedSkill)) return;
+      const uniqueParts = [];
 
-          seenSkills.add(normalizedSkill);
-          uniqueSkills.push(displaySkill);
-        });
+      skillParts.forEach((part) => {
+        const normalizedSkill = part.toLowerCase();
+
+        if (seenSkills.has(normalizedSkill)) return;
+
+        seenSkills.add(normalizedSkill);
+        uniqueParts.push(part);
+      });
+
+      if (uniqueParts.length) {
+        uniqueSkills.push(uniqueParts.join(", "));
+      }
     });
 
     return uniqueSkills;
