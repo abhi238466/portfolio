@@ -1,3 +1,4 @@
+
 const cloudinary = require("../config/cloudinary");
 
 /*
@@ -461,7 +462,7 @@ const uploadDynamicSectionImage = async (
       overwrite:
         false,
     },
-    "Cloudinary Dynamic Section image upload returned no result."
+    "Cloudinary dynamic section image upload returned no result."
   );
 
   return buildFileResponse(
@@ -653,27 +654,63 @@ const uploadCertificationDocument = async (
       ? "raw"
       : "image";
 
+  /*
+   * RAW PDF assets must keep the file extension
+   * in their Cloudinary public ID.
+   *
+   * Keep the existing image upload behaviour unchanged.
+   */
+
+  const uploadOptions = {
+    folder:
+      CERTIFICATION_FOLDER,
+
+    resource_type:
+      resourceType,
+
+    type:
+      "authenticated",
+
+    overwrite:
+      false,
+  };
+
+  if (isPdfFile(file)) {
+    const originalName =
+      file.originalname ||
+      "certification-document.pdf";
+
+    const baseName =
+      originalName
+        .replace(/\.[^.]+$/, "")
+        .replace(/[^a-zA-Z0-9_-]/g, "_")
+        .replace(/^_+|_+$/g, "") ||
+      "certification-document";
+
+    const uniqueSuffix =
+      `${Date.now()}_${Math.random()
+        .toString(36)
+        .slice(2, 8)}`;
+
+    uploadOptions.public_id =
+      `${baseName}_${uniqueSuffix}.pdf`;
+
+    uploadOptions.use_filename =
+      false;
+
+    uploadOptions.unique_filename =
+      false;
+  } else {
+    uploadOptions.use_filename =
+      true;
+
+    uploadOptions.unique_filename =
+      true;
+  }
+
   const result = await uploadBuffer(
     file,
-    {
-      folder:
-        CERTIFICATION_FOLDER,
-
-      resource_type:
-        resourceType,
-
-      type:
-        "authenticated",
-
-      use_filename:
-        true,
-
-      unique_filename:
-        true,
-
-      overwrite:
-        false,
-    },
+    uploadOptions,
     "Cloudinary certification document upload returned no result."
   );
 
